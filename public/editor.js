@@ -234,7 +234,7 @@ function typeOpts(v){return S.types.map(t=>`<option value="${esc(t.id)}"${t.id==
 function panel(){if(!META)return;const t=curTab();
  if(t==='line')paneLine();if(t==='lines')paneLines();if(t==='types')paneTypes();if(t==='sum')paneSum();if(t==='dw')paneDrawings();if(t==='power')panePower()}
 function paneLine(){const el=$('#p-line');const L=S.lines.find(l=>l.id===selId);
- const ban=restored?`<div class="ban">Unsaved changes from this browser were restored. Press Save to keep them in the page.</div>`:'';
+ const ban='';
  if(!L){const s=META.sheets[sheet];el.innerHTML=ban+`<div class="sub">${esc(s?s.label:'')}</div><div class="sub">${s?`${esc(s.src||'')} · page ${s.srcPage||s.page||1} · ${S.cal[s.i]?'calibrated':(s.scale?'scale 1:'+fmt(s.scale,s.scale%1?2:0):'scale not set')}${s.note?' · '+esc(s.note):''}`:'No drawing open'}</div>
   <h2>Next line</h2><p class="note">New lines take these settings. Press Draw line (L) and click along the strip.</p>
   <div class="fld"><label for="nT">LED type</label><select id="nT">${typeOpts(last.type||defaultType(s))}</select><label for="nC">Category</label><select id="nC">${opts(CATS,last.cat)}</select><label for="nR">Room</label><input id="nR" value="${esc(last.room)}" placeholder="${esc(roomFromLabel(s))}"></div>
@@ -527,13 +527,17 @@ function refreshSheets(){const list=PROJ.sheets.slice().sort((a,b)=>a.i-b.i);$('
 let sheetsChanged=false;
 function saveUI(){$('#saveDot').classList.toggle('dirty',dirty);$('#saveTxt').textContent=dirty?'Not saved':'Saved'}
 async function api(method,url,body){const r=await fetch(url,{method,headers:body?{'content-type':'application/json'}:{},body:body?JSON.stringify(body):undefined});let j=null;try{j=await r.json()}catch(e){}if(!r.ok){const e=new Error((j&&j.error)||('HTTP '+r.status));e.status=r.status;e.data=j;throw e}return j}
-async function doSave(){if(!CAN)return;const b=$('#bSave');b.disabled=true;$('#saveTxt').textContent='Saving…';
- try{const r=await api('PUT',`/api/projects/${PID}`,{baseVersion:BASE,state:S,sheets:PROJ.sheets});BASE=r.version;EMB_STAMP=BASE;dirty=false;sheetsChanged=false;lsSet(null);saveUI()}
- catch(e){if(e.status===409){$('#saveTxt').textContent='Not saved';dialog(`<h2 style="margin-top:0">Someone else saved this project</h2><p class="note">${esc((e.data&&e.data.updatedBy)||'Another person')} saved a newer version. Keep yours to overwrite their changes, or reload to see theirs (your unsaved changes are lost).</p><div class="row2"><button value="mine" class="pri">Keep mine</button><button value="reload">Reload theirs</button><button value="cancel">Cancel</button></div>`,v=>{if(v==='mine'){BASE=e.data.version;doSave()}if(v==='reload'){lsSet(null);location.reload()}})}
+async function doSave(retry){if(!CAN)return;const b=$('#bSave');b.disabled=true;$('#saveTxt').textContent='Saving…';
+ try{const r=await api('PUT',`/api/projects/${PID}`,{baseVersion:BASE,state:S,sheets:PROJ.sheets});BASE=r.version;EMB_STAMP=BASE;dirty=false;sheetsChanged=false;lsSet(null);restored=false;saveUI();toast('Saved')}
+ catch(e){b.disabled=false;
+  if(e.status===409&&e.data){const mine=!e.data.updatedBy||String(e.data.updatedBy).toLowerCase()===String(PROJ.me||'').toLowerCase();
+   if(mine&&!retry){BASE=e.data.version;return doSave(true)}
+   $('#saveTxt').textContent='Not saved';const when=e.data.updated?new Date(e.data.updated).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}):'';
+   dialog(`<h2 style="margin-top:0">${esc(e.data.updatedBy)} saved this project ${esc(when)}</h2><p class="note">Their save is newer than the copy you opened. Choose one:</p><p class="note"><b>Save mine</b> – your drawing as it is now becomes the saved project (their changes since you opened it are replaced).<br><b>Open theirs</b> – reload their version; your unsaved changes here are discarded.</p><div class="row2"><button value="mine" class="pri">Save mine</button><button value="reload">Open theirs</button><button value="cancel">Cancel</button></div>`,v=>{if(v==='mine'){BASE=e.data.version;doSave(true)}if(v==='reload'){lsSet(null);dirty=false;location.reload()}})}
   else $('#saveTxt').textContent=e.message||'Save failed'}
  b.disabled=false}
-$('#bSave').onclick=doSave;
-window.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();doSave()}});
+$('#bSave').onclick=()=>doSave(false);
+window.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();doSave(false)}});
 window.addEventListener('beforeunload',e=>{if(dirty){lsSet({base:EMB_STAMP,dirty:true,state:S,sheets:PROJ.sheets});e.preventDefault()}});
 async function openShare(){let P;try{P=await api('GET',`/api/projects/${PID}/members`)}catch(e){toast('Could not load members: '+e.message);return}
  const isOwner=ROLE==='owner';const link=location.origin+'/p/'+PID;
@@ -558,7 +562,7 @@ for(const s of PROJ.sheets)META.sheets[s.i]=s;
 if(PROJ.hasSnaps){api('GET',`/api/projects/${PID}/snaps`).then(j=>{META.snaps=j.snaps||{};META.ref=j.ref||{};$('#tRef').hidden=!Object.keys(META.ref).length;draw()}).catch(()=>{})}
 $('#tRef').hidden=true;
 ensurePower();setTool(CAN?'draw':'sel');saveUI();refreshSheets();
-if(restored)toast('Unsaved changes from this browser were restored. Press Save to keep them.');
+if(restored)toast('Your last unsaved changes on this device were brought back. Press Save to store them.');
 const start=S.lines.length&&META.sheets[S.lines[S.lines.length-1].sheet]?S.lines[S.lines.length-1].sheet:(PROJ.sheets[0]&&PROJ.sheets[0].i);
 if(start!=null)await openSheet(start);else{$('#load').hidden=true;tab('dw')}
 }

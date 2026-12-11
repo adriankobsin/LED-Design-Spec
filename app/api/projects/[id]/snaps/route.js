@@ -1,5 +1,5 @@
 import { me, roleOf, canEdit, json } from '@/lib/auth';
-import { readJSON, writeJSON, projectPath, metaPath, snapsPath, metaOf } from '@/lib/store';
+import { readJSON, writeJSON, projectPath, metaPath, snapsPath, metaOf , latestVersion } from '@/lib/store';
 export const dynamic = 'force-dynamic';
 
 export async function GET(_req, { params }) {
@@ -15,6 +15,6 @@ export async function PUT(req, { params }) {
   if (!canEdit(roleOf(r.data, u))) return json({ error: 'Not allowed' }, 403);
   const body = await req.json().catch(() => null); if (!body) return json({ error: 'Bad request' }, 400);
   await writeJSON(snapsPath(id), { snaps: body.snaps || {}, ref: body.ref || {} });
-  if (!r.data.hasSnaps) { r.data.hasSnaps = true; await writeJSON(projectPath(id), r.data, r.etag); await writeJSON(metaPath(id), metaOf(r.data)); }
+  if (!r.data.hasSnaps) { r.data.hasSnaps = true; await writeJSON(projectPath(id), r.data); await writeJSON(metaPath(id), metaOf(r.data, await latestVersion(id, r.data))); }
   return json({ ok: true });
 }
