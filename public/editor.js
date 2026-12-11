@@ -95,6 +95,7 @@ function draw(){if(!META||!META.sheets[sheet]){ov.innerHTML='';$('#hScale').text
  const r=stage.getBoundingClientRect();let h='';
  if(showRef&&META.ref&&META.ref[sheet]){for(const g of META.ref[sheet]){let pts='';for(const p of g.p){const s=W2S(p);pts+=`<circle cx="${s[0]}" cy="${s[1]}" r="${Math.max(2,Math.min(5,view.z*1.6))}"/>`}
    const s0=W2S(g.p[0]);h+=`<g fill="#ffb800" fill-opacity=".45" stroke="#c77d00" stroke-width=".6">${pts}</g><text x="${s0[0]+6}" y="${s0[1]-6}" fill="#8a5300" style="font-size:11px">${esc(g.l)}</text>`}}
+ let schTop='';if(showSch){const sv=schemSVG();const i=sv.indexOf('<g data-eq');h+=i<0?sv:sv.slice(0,i);schTop=i<0?'':sv.slice(i)}
  for(const L of S.lines.filter(l=>l.sheet===sheet)){const t=typ(L.type),sel=L.id===selId;const d=pathD(L,sheet);
   h+=`<path d="${d}" fill="none" stroke="#fff" stroke-width="${sel?9:7}" stroke-linejoin="round" stroke-linecap="round" opacity=".85"/><path d="${d}" fill="none" stroke="${esc(t.color)}" stroke-width="${sel?5:3.5}" stroke-linejoin="round" stroke-linecap="round"/>`;
   const e=W2S(L.pts[L.pts.length-1]);h+=`<text x="${e[0]+8}" y="${e[1]+4}" fill="${esc(t.color)}">${esc(L.ref)} ${fmt(lineLen(L))} m${(+L.mult||1)!==1?' ×'+esc(L.mult):''}</text>`;
@@ -110,7 +111,7 @@ function draw(){if(!META||!META.sheets[sheet]){ov.innerHTML='';$('#hScale').text
    h+=`<text x="${s[0]+14}" y="${s[1]+22}" fill="#ff4f00">${draft.pendingMid?'curve':'segment '+fmt(seg,3)+' m'} · total ${fmt(lt,3)} m</text>`}}
  if(calPts){calPts.forEach(p=>{const s=W2S(p);h+=`<circle cx="${s[0]}" cy="${s[1]}" r="5" fill="#0a7cff"/>`});if(calPts.length===1&&cur){const a=W2S(calPts[0]),b=W2S(cur);h+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#0a7cff" stroke-width="2"/>`}}
  if(hover){const s=W2S(hover);h+=`<circle cx="${s[0]}" cy="${s[1]}" r="9" fill="none" stroke="#00c27a" stroke-width="2"/>`}
- ov.innerHTML=h;
+ h+=schTop;ov.innerHTML=h;
  $('#drawBar').hidden=!(tool==='draw'&&draft&&draft.pts.length);$('#dFin').disabled=!(draft&&draft.pts.length>=2);
  const sc=META.sheets[sheet];$('#hScale').textContent=!sc?'':S.cal[sheet]?`Calibrated 1:${fmt(S.cal[sheet]/PT,1)}`:(sc.scale?`Scale 1:${fmt(sc.scale,sc.scale%1?2:0)}`:'Scale not set – calibrate');
  $('#hZoom').textContent=`Zoom ${fmt(view.z/ (stage.getBoundingClientRect().width/sc.w),1)}×`;
@@ -140,6 +141,7 @@ function local(ev){const r=stage.getBoundingClientRect();return[ev.clientX-r.lef
 stage.addEventListener('pointerdown',ev=>{stage.setPointerCapture(ev.pointerId);ptrs.set(ev.pointerId,local(ev));
  if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch={d:len(sub(a,b)),z:view.z,c:S2W(mul(add(a,b),.5))};drag=null;return}
  const s=local(ev),w=S2W(s);const t=ev.target;
+ const eqEl=t.closest&&t.closest('[data-eq]');if(eqEl&&CAN&&tool==='sel'&&SCH){const dd=SCH.drivers.find(x=>x.id===eqEl.dataset.eq);if(dd){snapshot();drag={k:'eq',id:dd.id,off:sub(w,[dd.x,dd.y]),moved:false};return}}
  if(tool==='sel'&&t.dataset&&t.dataset.v!==undefined){selV=+t.dataset.v;snapshot();drag={k:'v',moved:false};draw();panel();return}
  if(tool==='sel'&&t.dataset&&t.dataset.m!==undefined){snapshot();drag={k:'m',i:+t.dataset.m,moved:false};return}
  drag={k:'pan',s,v:{...view},moved:false,btn:ev.button}});
@@ -148,6 +150,7 @@ stage.addEventListener('pointermove',ev=>{const s=local(ev);if(ptrs.has(ev.point
  const w=S2W(s);
  if(drag&&drag.k==='pan'&&ptrs.size){const d=sub(s,drag.s);if(len(d)>4)drag.moved=true;if(drag.moved){view={...drag.v,x:drag.v.x-d[0]/view.z,y:drag.v.y-d[1]/view.z};queue()}}
  if(drag&&drag.k==='v'){const L=S.lines.find(l=>l.id===selId);const prev=selV>0?L.pts[selV-1]:null;const p=snap(w,ev,prev);L.pts[selV]=p;drag.moved=true;dirtyLive()}
+ if(drag&&drag.k==='eq'){const p=sub(w,drag.off);if(!S.equip)S.equip={};S.equip[drag.id]={sheet,x:p[0],y:p[1]};drag.moved=true;dirtyLive()}
  if(drag&&drag.k==='m'){const L=S.lines.find(l=>l.id===selId);L.arcs[drag.i]=w;drag.moved=true;dirtyLive()}
  if(tool==='draw'&&draft){const last=draft.pts[draft.pts.length-1];cur=snap(w,ev,draft.pendingMid?null:last)}
  else if(tool==='draw'||tool==='cal'){cur=snap(w,ev,calPts&&calPts[0])}else{cur=w;hover=null}
@@ -155,7 +158,7 @@ stage.addEventListener('pointermove',ev=>{const s=local(ev);if(ptrs.has(ev.point
 function dirtyLive(){touch();draw()}
 stage.addEventListener('pointerup',ev=>{ptrs.delete(ev.pointerId);if(pinch){if(ptrs.size<2)pinch=null;return}
  const d=drag;drag=null;if(!d)return;
- if(d.k==='v'||d.k==='m'){if(!d.moved)undo.pop();panel();draw();return}
+ if(d.k==='v'||d.k==='m'||d.k==='eq'){if(!d.moved)undo.pop();panel();draw();return}
  if(d.moved||d.btn===2)return;
  const s=local(ev),w=S2W(s),now=Date.now(),dbl=now-lastTap<320;lastTap=now;
  if(tool==='draw'){
@@ -216,10 +219,10 @@ $('#dFin').onclick=()=>finish();
 $('#dBack').onclick=()=>{if(!draft)return;if(draft.pendingMid){draft.pendingMid=null}else{draft.pts.pop();delete draft.arcs[draft.pts.length-1]}if(!draft.pts.length)draft=null;draw()};
 $('#dCan').onclick=()=>{draft=null;arcNext=false;toolsUI();draw()};
 function setTool(t){if(!CAN&&t!=='sel')t='sel';tool=t;if(t!=='draw'){draft=null;arcNext=false}if(t!=='cal')calPts=null;stage.classList.toggle('sel',t==='sel');toolsUI();draw()}
-function toolsUI(){$('#tSel').classList.toggle('on',tool==='sel');$('#tDraw').classList.toggle('on',tool==='draw');$('#tCal').classList.toggle('on',tool==='cal');$('#tArc').classList.toggle('on',arcNext);$('#tOrtho').classList.toggle('on',ortho);$('#tRef').classList.toggle('on',showRef)}
+function toolsUI(){$('#tSel').classList.toggle('on',tool==='sel');$('#tDraw').classList.toggle('on',tool==='draw');$('#tCal').classList.toggle('on',tool==='cal');$('#tArc').classList.toggle('on',arcNext);$('#tOrtho').classList.toggle('on',ortho);$('#tRef').classList.toggle('on',showRef);$('#tSch').classList.toggle('on',showSch)}
 $('#tSel').onclick=()=>setTool('sel');$('#tDraw').onclick=()=>setTool('draw');$('#tCal').onclick=()=>setTool('cal');
 $('#tArc').onclick=()=>{if(tool!=='draw')setTool('draw');arcNext=!arcNext;toolsUI();draw()};$('#tOrtho').onclick=()=>{ortho=!ortho;toolsUI()};
-$('#tRef').onclick=()=>{showRef=!showRef;toolsUI();draw()};$('#tFit').onclick=fit;$('#bUndo').onclick=doUndo;$('#bRedo').onclick=doRedo;
+$('#tRef').onclick=()=>{showRef=!showRef;toolsUI();draw()};$('#tSch').onclick=()=>{showSch=!showSch;toolsUI();draw();if(showSch){setTool('sel');toast('Schematic on: drivers, feed cables and DALI bus. Drag a driver box to its real location.')}};$('#tFit').onclick=fit;$('#bUndo').onclick=doUndo;$('#bRedo').onclick=doRedo;
 $('#sheetSel').onchange=e=>openSheet(e.target.value);
 $('#tabSel').onchange=e=>tab(e.target.value);
 function tab(t){$('#tabSel').value=t;document.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!=='p-'+t);panel()}
@@ -314,17 +317,22 @@ function panePower(){const el=$('#p-power');const R=powerCalc(),PW=S.power;
  el.innerHTML=`<div class="sub">Connected LED load, all lines</div><div class="big">${fmt(R.W/1000,2)} kW</div><div class="sub">${R.zones.length} zones · ${R.addr} DALI addresses · ${R.buses} DALI bus${R.buses===1?'':'es'}</div>
  <div class="fld"><label for="pwM">System</label><select id="pwM"><option value="driver"${PW.mode==='driver'?' selected':''}>DALI CV drivers (PSU built in)</option><option value="psu"${PW.mode==='psu'?' selected':''}>24 V PSU + DALI decoders</option></select>
  <label for="pwD">Max loading %</label><input id="pwD" type="number" min="50" max="100" step="5" value="${Math.round((+PW.derate||0.8)*100)}">
- <label for="pwB">Addresses per bus</label><input id="pwB" type="number" min="1" max="64" step="1" value="${esc(PW.perBus)}"></div>
+ <label for="pwB">Addresses per bus</label><input id="pwB" type="number" min="1" max="64" step="1" value="${esc(PW.perBus)}">
+ <label for="pwV">Max cable drop %</label><input id="pwV" type="number" min="1" max="10" step="0.5" value="${esc(PW.maxVd||3)}"></div>
  <p class="note">Each zone is one DALI-controlled group. A zone is the room plus LED type unless you type a <b>DALI zone</b> name on the line (Line tab). Units are sized so no driver or PSU runs above the max loading. Lines longer than the type's max run per feed are flagged for extra feeds.</p>
  <h2>Bill of materials</h2><table><tbody>${Object.entries(R.bom).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="n">${v}</td></tr>`).join('')||'<tr><td class="sub">No lines yet</td></tr>'}</tbody></table>
  <h2>Zones</h2><div class="scroll"><table><thead><tr><th>Zone</th><th class="n">m</th><th class="n">W</th><th>Units</th><th class="n">Load</th><th>DALI</th></tr></thead><tbody>
  ${R.zones.map(z=>`<tr><td><span class="sw" style="background:${esc(z.t.color)}"></span> ${esc(z.zone)}<div class="sub">${esc(z.deck)} · ${z.lines.length} line${z.lines.length>1?'s':''} · ${esc(z.t.ctrl)} · ${fmt(z.A,1)} A</div>${z.warn.map(w=>`<div class="note" style="color:var(--acc)">${esc(w)}</div>`).join('')}</td><td class="n">${fmt(z.m,1)}</td><td class="n">${fmt(z.W,0)}</td><td>${z.units.map(u=>`${u.q} × ${esc(u.name)}`).join('<br>')}</td><td class="n">${z.load?fmt(z.load*100,0)+'%':'—'}</td><td>${esc(addrTxt(z))}</td></tr>`).join('')}</tbody></table></div>
+ <h2>Feed cables</h2><p class="note">Turn on <b>Schematic</b> in the toolbar to see each driver on the drawing with its cable to every feed point and the DALI bus. Drag a driver to where it will really sit (riser, ceiling void, cabinet): cable lengths, sizes and voltage drop update. Lengths are the right-angle route ×1.1 + 0.5 m; cables are sized for the max drop above on copper.</p>
+ <div class="row2"><button id="schOn">${showSch?'Hide':'Show'} schematic on drawing</button>${CAN?'<button id="schReset">Reset driver positions</button>':''}</div>
+ ${(()=>{const C=cableRows();return C.length?`<div class="scroll"><table><thead><tr><th>From</th><th>To</th><th class="n">m</th><th class="n">A</th><th class="n">mm²</th><th class="n">Drop</th></tr></thead><tbody>${C.map(c=>`<tr><td>${esc(c.From.split(' ')[0])}<div class="sub">${esc(c.DALI)}</div></td><td>${esc(c['To LED line'])}${c.Feed!=='1'?' <span class="sub">feed '+esc(c.Feed)+'</span>':''}</td><td class="n">${fmt(c['Route length (m)'],1)}</td><td class="n">${fmt(c['Current (A)'],1)}</td><td class="n">${c['Cable (mm²)']}</td><td class="n"${c.Note?' style="color:#d33"':''}>${fmt(c['Voltage drop %'],1)}%</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No cables yet.</div>'})()}
  <h2>Driver and PSU library</h2><p class="note">Edit to match the products you'll supply. Kind must match the LED type's control (Single, Tunable, RGBW).</p>
  ${libTable('drivers',['name','kind','v','w'],['Name','Kind','V','W'])}
  <div class="row2"><button id="addDrv">Add driver</button></div>
  ${libTable('psus',['name','v','w'],['Name','V','W'])}<div class="row2"><button id="addPsu">Add PSU</button></div>
  ${libTable('decoders',['name','kind','apc'],['Name','Kind','A per ch'])}<div class="row2"><button id="addDec">Add decoder</button></div>`;
- $('#pwM').onchange=e=>change(()=>PW.mode=e.target.value);$('#pwD').onchange=e=>change(()=>PW.derate=Math.min(1,Math.max(.3,(+e.target.value||80)/100)));$('#pwB').onchange=e=>change(()=>PW.perBus=Math.min(64,Math.max(1,+e.target.value||64)));
+ $('#pwM').onchange=e=>change(()=>PW.mode=e.target.value);$('#pwD').onchange=e=>change(()=>PW.derate=Math.min(1,Math.max(.3,(+e.target.value||80)/100)));$('#pwB').onchange=e=>change(()=>PW.perBus=Math.min(64,Math.max(1,+e.target.value||64)));$('#pwV').onchange=e=>change(()=>PW.maxVd=Math.min(10,Math.max(1,+e.target.value||3)));
+ $('#schOn').onclick=()=>{showSch=!showSch;toolsUI();draw();panePower()};if($('#schReset'))$('#schReset').onclick=()=>change(()=>{S.equip={}});
  el.querySelectorAll('[data-lib]').forEach(i=>i.onchange=()=>change(()=>{const o=PW[i.dataset.lib][+i.dataset.i];o[i.dataset.f]=i.type==='number'?+i.value:i.value}));
  el.querySelectorAll('[data-libdel]').forEach(b=>b.onclick=()=>change(()=>PW[b.dataset.libdel].splice(+b.dataset.i,1)));
  $('#addDrv').onclick=()=>change(()=>PW.drivers.push({name:'New DALI driver',kind:'Single',v:24,w:100}));$('#addPsu').onclick=()=>change(()=>PW.psus.push({name:'New PSU',v:24,w:100}));$('#addDec').onclick=()=>change(()=>PW.decoders.push({name:'New decoder',kind:'Single',apc:5}))}
@@ -336,6 +344,41 @@ function worldPath(L){const pcs=pieces(L,L.sheet);let d='',first=true;for(const 
  if(p.k==='L')d+=`L${p.b[0]} ${p.b[1]} `;else if(p.k==='F')d+=`A${p.r} ${p.r} 0 0 ${p.sw} ${p.b[0]} ${p.b[1]} `;else{d+=`A${p.r} ${p.r} 0 ${Math.abs(p.dt)>Math.PI?1:0} ${p.dt>0?1:0} ${p.b[0]} ${p.b[1]} `}}return d}
 const asc=s=>String(s??'').replace(/[×·–—]/g,m=>({'×':'x','·':'-','–':'-','—':'-'}[m])).replace(/[^\x20-\x7E]/g,'');
 const hex=c=>{const m=/^#?([0-9a-f]{6})$/i.exec(c||'');const n=m?parseInt(m[1],16):0xff4f00;return PDFLib.rgb((n>>16&255)/255,(n>>8&255)/255,(n&255)/255)};
+/* ---------- schematic: drivers / PSUs, feed cables, DALI bus ---------- */
+let showSch=false,SCH=null;
+const CABLES=[0.75,1,1.5,2.5,4,6,10];
+function pointAlong(L,dist){const P=L.pts;let acc=0;for(let i=0;i<P.length-1;i++){const s=len(sub(P[i+1],P[i]));if(acc+s>=dist){const t=(dist-acc)/(s||1);return add(P[i],mul(sub(P[i+1],P[i]),t))}acc+=s}return P[P.length-1]}
+function polyLenPt(L){let a=0;for(let i=0;i<L.pts.length-1;i++)a+=len(sub(L.pts[i+1],L.pts[i]));return a}
+function feedPoints(L){const t=typ(L.type),mr=+t.maxRun||5,pl=lineLen(L);const n=Math.max(1,Math.ceil(pl/mr));const tot=polyLenPt(L);const out=[];for(let k=0;k<n;k++)out.push(pointAlong(L,tot*k/n));return out}
+function cableFor(lenM,amps,V){const maxVd=(+((S.power||{}).maxVd)||3)/100*V;for(const a of CABLES){const vd=2*lenM*amps*0.0175/a;if(vd<=maxVd)return{a,vd}}const a=CABLES[CABLES.length-1];return{a,vd:2*lenM*amps*0.0175/a,over:true}}
+function schem(){const R=powerCalc();const PW=S.power;const out={drivers:[],cables:[],bus:[],off:[]};if(!S.equip)S.equip={};
+ for(const z of R.zones){const n=Math.max(1,(z.units[0]&&z.units[0].q)||1);if(!z.units.length)continue;const key=z.zone+'|'+z.t.id;
+  const ds=[];for(let k=0;k<n;k++)ds.push({id:key+'#'+(k+1),zone:z,k,lines:[],W:0,addr:z.addr[k]||z.addr[0]||null});
+  const ls=z.lines.slice().sort((a,b)=>total(b)*(+b.mult||1)-total(a)*(+a.mult||1));for(const L of ls){const d=ds.reduce((m,x)=>x.W<m.W?x:m,ds[0]);d.lines.push(L);d.W+=total(L)*(+z.t.wpm||0)}
+  const unitW=z.units[0]?(PW.mode==='driver'?(PW.drivers.find(x=>x.name===z.units[0].name)||{}).w:(PW.psus.find(x=>x.name===z.units[0].name)||{}).w):0;
+  for(const d of ds){if(!d.lines.length)continue;const per={};for(const L of d.lines)per[L.sheet]=(per[L.sheet]||0)+lineLen(L);d.sheet=+Object.entries(per).sort((a,b)=>b[1]-a[1])[0][0];
+   const sh=META.sheets[d.sheet];const on=d.lines.filter(l=>l.sheet===d.sheet);const xs=on.flatMap(l=>l.pts.map(p=>p[0])),ys=on.flatMap(l=>l.pts.map(p=>p[1]));const gap=sh?sh.w/45:30;
+   const W0=sh?sh.w:2000,H0=sh?sh.h:1400;const auto=[Math.max(gap*3.5,Math.min(W0-gap*3.5,Math.min(...xs)-gap*3.2)),Math.max(gap,Math.min(H0-gap,Math.min(...ys)+d.k*gap*1.6))];const e=S.equip[d.id];d.x=e&&e.sheet===d.sheet?e.x:auto[0];d.y=e&&e.sheet===d.sheet?e.y:auto[1];d.moved=!!(e&&e.sheet===d.sheet);
+   d.unit=z.units.map(u=>u.name.replace(/\b(DALI|CV|driver|decoder)\b\s*/gi,'').replace(/\s+/g,' ').trim()).join(' + ');d.unitW=unitW;d.load=unitW?d.W/unitW:0;d.tag='D'+(out.drivers.length+1);
+   if(PW.mode!=='driver')d.tag='P'+(out.drivers.length+1);out.drivers.push(d);
+   const V=+z.t.v||24;
+   for(const L of d.lines){const fps=feedPoints(L);const wL=total(L)*(+z.t.wpm||0);const amps=wL/V/fps.length;
+    if(L.sheet!==d.sheet){out.off.push({L,d,p:fps[0]});continue}
+    fps.forEach((fp,i)=>{const route=[[d.x,d.y],[fp[0],d.y],fp];const lm=(Math.abs(fp[0]-d.x)+Math.abs(fp[1]-d.y))*mpp(d.sheet)*1.1+0.5;const c=cableFor(lm,amps,V);
+     out.cables.push({d,L,i,n:fps.length,route,sheet:d.sheet,m:lm,amps,mm2:c.a,vd:c.vd,vdPct:c.vd/V*100,over:!!c.over})})}}}
+ const byBus={};for(const d of out.drivers)if(d.addr)(byBus[d.addr.bus]=byBus[d.addr.bus]||[]).push(d);
+ for(const[b,ds]of Object.entries(byBus)){ds.sort((a,c)=>a.addr.a-c.addr.a);for(let i=1;i<ds.length;i++){const a=ds[i-1],c=ds[i];if(a.sheet===c.sheet)out.bus.push({sheet:a.sheet,bus:+b,a,c})}}
+ return out}
+function schemSVG(){if(!showSch)return'';SCH=schem();let h='';const Z=view.z;
+ for(const c of SCH.cables){if(c.sheet!==sheet)continue;const p=c.route.map(W2S);const col=c.over?'#d33':'#5b5bd6';
+  h+=`<polyline points="${p.map(q=>q.join(',')).join(' ')}" fill="none" stroke="#fff" stroke-width="4" opacity=".8"/><polyline points="${p.map(q=>q.join(',')).join(' ')}" fill="none" stroke="${col}" stroke-width="1.6" stroke-dasharray="6 3"><title>${esc(c.d.tag)} → ${esc(c.L.ref)}${c.n>1?' feed '+(c.i+1)+'/'+c.n:''}: ${fmt(c.m,1)} m, ${fmt(c.amps,1)} A, ${c.mm2} mm², ${fmt(c.vdPct,1)}% drop</title></polyline><circle cx="${p[2][0]}" cy="${p[2][1]}" r="4" fill="${col}"/>`;
+  const mx=(p[0][0]+p[1][0])/2;if(Math.abs(p[1][0]-p[0][0])>160)h+=`<text x="${mx}" y="${p[0][1]-4}" fill="${col}" style="font-size:10px">${fmt(c.m,1)} m · ${c.mm2} mm²</text>`}
+ for(const b of SCH.bus){if(b.sheet!==sheet)continue;const a=W2S([b.a.x,b.a.y]),c=W2S([b.c.x,b.c.y]);h+=`<polyline points="${a[0]},${a[1]+20} ${a[0]},${c[1]+20} ${c[0]},${c[1]+20}" fill="none" stroke="#9b30d9" stroke-width="1.6" stroke-dasharray="2 3"><title>DALI bus ${b.bus}</title></polyline>`}
+ for(const o of SCH.off){if(o.L.sheet!==sheet)continue;const p=W2S(o.p);h+=`<text x="${p[0]+6}" y="${p[1]+14}" fill="#5b5bd6" style="font-size:10px">→ ${esc(o.d.tag)} on ${esc((META.sheets[o.d.sheet]||{}).label||'')}</text>`}
+ for(const d of SCH.drivers){if(d.sheet!==sheet)continue;const p=W2S([d.x,d.y]);const l1=`${d.tag} · ${d.unit.replace(/^DALI /,'')}`;const l2=`${fmt(d.W,0)} W · ${d.unitW?fmt(d.load*100,0)+'%':''}${d.addr?' · Bus '+d.addr.bus+' A'+d.addr.a:''}`;const w=Math.max(l1.length,l2.length)*6.1+14;
+  h+=`<g data-eq="${esc(d.id)}" style="cursor:${CAN?'move':'default'}"><rect x="${p[0]-w/2}" y="${p[1]-18}" width="${w}" height="38" rx="5" fill="#fff" stroke="${d.load>1?'#d33':'#5b5bd6'}" stroke-width="2"/><text x="${p[0]-w/2+7}" y="${p[1]-3}" fill="#111" style="font-size:11px;stroke-width:0">${esc(l1)}</text><text x="${p[0]-w/2+7}" y="${p[1]+13}" fill="#5b5bd6" style="font-size:11px;stroke-width:0">${esc(l2)}</text><title>${esc(d.zone.zone)} — drag to the real driver location</title></g>`}
+ return h}
+function cableRows(){const S2=schem();return S2.cables.map(c=>({From:c.d.tag+' '+c.d.unit,'DALI':c.d.addr?`Bus ${c.d.addr.bus} A${c.d.addr.a}`:'',Zone:c.d.zone.zone,'To LED line':c.L.ref,Feed:c.n>1?`${c.i+1} of ${c.n}`:'1',Room:c.L.room,'Route length (m)':+c.m.toFixed(1),'Current (A)':+c.amps.toFixed(2),'Cable (mm²)':c.mm2,'Voltage drop (V)':+c.vd.toFixed(2),'Voltage drop %':+c.vdPct.toFixed(1),Sheet:(META.sheets[c.sheet]||{}).label||'',Note:c.over?'Over the drop limit even at 10 mm² – move the driver closer or add a feed':''}))}
 /* ---------- export ---------- */
 function vtOf(s){return s.vt||[1,0,0,-1,0,s.h]}
 function invT(t){const[a,b,c,d,e,f]=t;const det=a*d-b*c;return[d/det,-b/det,-c/det,a/det,(c*f-d*e)/det,(b*e-a*f)/det]}
@@ -344,7 +387,7 @@ function exportPath(L,inv){const D=p=>{const u=apT(inv,p);return[u[0],-u[1]]};co
  for(const p of pcs){const a=D(p.a),b=D(p.b);d+=(first?'M':'L')+`${a[0]} ${a[1]} `;first=false;
   if(p.k==='L')d+=`L${b[0]} ${b[1]} `;else if(p.k==='F')d+=`A${p.r} ${p.r} 0 0 ${p.sw} ${b[0]} ${b[1]} `;else d+=`A${p.r} ${p.r} 0 ${Math.abs(p.dt)>Math.PI?1:0} ${p.dt>0?1:0} ${b[0]} ${b[1]} `}return d}
 const fileBytes={};async function getFileBytes(f){if(!fileBytes[f]){const r=await fetch('/api/files/'+f);if(!r.ok)throw new Error('Could not load '+f);fileBytes[f]=await r.arrayBuffer()}return fileBytes[f]}
-let XO={lines:true,totals:true,power:true,bom:true,types:false,libs:false,draw:true,loc:'All',sheets:null};
+let XO={lines:true,totals:true,power:true,bom:true,cables:true,sch:true,types:false,libs:false,draw:true,loc:'All',sheets:null};
 function filtLines(){return S.lines.filter(L=>XO.loc==='All'||L.area===XO.loc)}
 function withLines(ls,fn){const keep=S.lines;S.lines=ls;try{return fn()}finally{S.lines=keep}}
 const PNAME=()=>(PROJ.name||'LED takeoff').replace(/[^A-Za-z0-9 ._-]+/g,' ').trim();
@@ -362,15 +405,24 @@ async function exportPDF(){if(!window.PDFLib){msg('PDF library did not load.');r
  if(XO.power){newP('Power supplies, drivers and DALI ('+(S.power.mode==='driver'?'DALI CV drivers':'PSU + DALI decoders')+', max loading '+Math.round(S.power.derate*100)+'%)');const zx=[36,250,300,350,620,670];row(['Zone','m','W','Units','Load','DALI'],zx,B);
   for(const z of R.zones){row([z.zone,fmt(z.m,1),fmt(z.W,0),z.units.map(u=>u.q+' x '+u.name).join(' + '),z.load?Math.round(z.load*100)+'%':'-',addrTxt(z)],zx);for(const w of z.warn)row(['   ! '+w],[36],F,7)}}
  if(XO.bom){if(!pg||!XO.power)newP('Bill of materials');y-=8;row(['Driver / PSU bill of materials'],[36],B,10);for(const[k,v]of Object.entries(R.bom))row([String(v)+' x',k],[36,80]);row(['Total load',fmt(R.W,0)+' W   '+R.addr+' DALI addresses on '+R.buses+' bus(es)'],[36,120],B)}
+ if(XO.cables){newP('Feed cables: driver to LED feed points (route x1.1 + 0.5 m, copper, max drop '+((S.power.maxVd||3))+'%)');const cx=[36,90,250,330,400,460,520,580,640];row(['Driver','DALI','To line','Feed','Route m','Amps','Cable mm2','Drop V','Drop %'],cx,B);for(const c of cableRows())row([c.From.split(' ')[0],c.DALI,c['To LED line'],c.Feed,fmt(c['Route length (m)'],1),fmt(c['Current (A)'],2),String(c['Cable (mm²)']),fmt(c['Voltage drop (V)'],2),fmt(c['Voltage drop %'],1)+(c.Note?' !':'')],cx)}
  if(XO.types){newP('LED type library');row(['Code','Description','Loc.','W/m','IP','CCT','Control','V'],[36,120,380,440,490,540,640,720],B);for(const t of S.types)row([t.code,t.name,t.area,String(t.wpm),t.ip,t.cct,t.ctrl,String(t.v)],[36,120,380,440,490,540,640,720])}
  if(XO.libs){newP('Driver, PSU and decoder library');for(const d of S.power.drivers)row([d.name,d.kind,d.v+' V',d.w+' W'],[36,400,500,560]);y-=6;for(const d of S.power.psus)row([d.name,'',d.v+' V',d.w+' W'],[36,400,500,560]);y-=6;for(const d of S.power.decoders)row([d.name,d.kind,'',d.apc+' A/ch'],[36,400,500,560])}
  });
+ const SC=XO.sch?withLines(LS,()=>schem()):null;
  if(XO.draw){for(let si=0;si<drawSheets.length;si++){const s=drawSheets[si],m=META.sheets[s];msg(`Building PDF… drawing ${si+1} of ${drawSheets.length}`);
   const src=await PDFDocument.load(await getFileBytes(m.file),{ignoreEncryption:true});const[p]=await doc.copyPages(src,[(m.page||1)-1]);doc.addPage(p);
   const inv=invT(vtOf(m));const{width:pw}=p.getSize();const w=m.w,lw=Math.max(1.4,w/650),fs=Math.max(6,w/160);const Ls=LS.filter(l=>l.sheet===s);
   for(const L of Ls){const c=hex(typ(L.type).color);const d=exportPath(L,inv);p.drawSvgPath(d,{x:0,y:0,borderColor:rgb(1,1,1),borderWidth:lw*2.2,borderOpacity:.85});p.drawSvgPath(d,{x:0,y:0,borderColor:c,borderWidth:lw})}
   for(const L of Ls){const e=apT(inv,L.pts[L.pts.length-1]);const t=asc(`${L.ref} ${fmt(lineLen(L),2)} m${(+L.mult||1)!==1?' x'+L.mult:''}`);const tw=B.widthOfTextAtSize(t,fs);
    p.drawRectangle({x:e[0]+fs*.4,y:e[1]-fs*.3,width:tw+fs*.5,height:fs*1.25,color:rgb(1,1,1),opacity:.85});p.drawText(t,{x:e[0]+fs*.65,y:e[1],size:fs,font:B,color:hex(typ(L.type).color)})}
+  if(SC){const blue=rgb(.36,.36,.84),pur=rgb(.61,.19,.85),red=rgb(.85,.2,.2);const bw=w/9,bh=w/60,bf=w/190;const D=q=>apT(inv,q);
+   for(const c of SC.cables.filter(c=>c.sheet===s)){const r=c.route.map(D);p.drawSvgPath(`M${r[0][0]} ${-r[0][1]} L${r[1][0]} ${-r[1][1]} L${r[2][0]} ${-r[2][1]}`,{x:0,y:0,borderColor:c.over?red:blue,borderWidth:lw*.5,borderDashArray:[lw*3,lw*1.5]});p.drawCircle({x:r[2][0],y:r[2][1],size:lw*1.2,color:c.over?red:blue});
+    if(Math.abs(r[1][0]-r[0][0])>bw*.8)p.drawText(asc(`${fmt(c.m,1)} m ${c.mm2} mm2`),{x:(r[0][0]+r[1][0])/2-bw*.3,y:r[0][1]+bf*.6,size:bf*.9,font:F,color:blue})}
+   for(const b of SC.bus.filter(b=>b.sheet===s)){const a=D([b.a.x,b.a.y]),c=D([b.c.x,b.c.y]);p.drawSvgPath(`M${a[0]} ${-(a[1]-bh*.9)} L${a[0]} ${-(c[1]-bh*.9)} L${c[0]} ${-(c[1]-bh*.9)}`,{x:0,y:0,borderColor:pur,borderWidth:lw*.5,borderDashArray:[lw,lw]})}
+   for(const o of SC.off.filter(o=>o.L.sheet===s)){const q=D(o.p);p.drawText(asc(`to ${o.d.tag} on ${(META.sheets[o.d.sheet]||{}).label||''}`),{x:q[0]+bf,y:q[1]-bf*1.5,size:bf*.9,font:F,color:blue})}
+   for(const d of SC.drivers.filter(d=>d.sheet===s)){const q=D([d.x,d.y]);const l1=asc(`${d.tag} ${d.unit.replace(/^DALI /,'')}`),l2=asc(`${fmt(d.W,0)} W ${d.unitW?fmt(d.load*100,0)+'%':''}${d.addr?' Bus '+d.addr.bus+' A'+d.addr.a:''}`);const ww=Math.max(F.widthOfTextAtSize(l1,bf),F.widthOfTextAtSize(l2,bf))+bf*1.4;
+    p.drawRectangle({x:q[0]-ww/2,y:q[1]-bh*.55,width:ww,height:bh*1.3,color:rgb(1,1,1),borderColor:d.load>1?red:blue,borderWidth:lw*.5});p.drawText(l1,{x:q[0]-ww/2+bf*.7,y:q[1]+bh*.25,size:bf,font:B});p.drawText(l2,{x:q[0]-ww/2+bf*.7,y:q[1]-bh*.3,size:bf,font:F,color:blue})}}
   const tl=apT(inv,[0,0]);const head=asc(`LED markup - ${m.label} - ${Ls.length} lines, ${fmt(Ls.reduce((a,l)=>a+total(l),0),2)} m - ${today}`);const hs=fs*1.3;
   p.drawRectangle({x:tl[0]+hs,y:tl[1]-hs*2.6,width:B.widthOfTextAtSize(head,hs)+hs,height:hs*1.8,color:rgb(1,1,1),borderColor:rgb(1,.31,0),borderWidth:lw*.6});p.drawText(head,{x:tl[0]+hs*1.5,y:tl[1]-hs*2.05,size:hs,font:B,color:rgb(.1,.1,.1)});
   let ly=tl[1]-hs*3.6;for(const id of [...new Set(Ls.map(l=>l.type))]){const t=typ(id);p.drawRectangle({x:tl[0]+hs*1.5,y:ly,width:hs*1.6,height:hs*.5,color:hex(t.color)});p.drawText(asc(`${t.code} - ${t.name}`),{x:tl[0]+hs*3.5,y:ly,size:fs,font:F});ly-=hs*1.2}}}
@@ -387,7 +439,7 @@ function paneSum(){const el=$('#p-sum');const T=totals(),al=+S.allowance||0;cons
  ${T.map(x=>`<tr><td><span class="sw" style="background:${esc(x.t.color)}"></span> ${esc(x.t.code)}</td><td>${esc(x.t.area)}</td><td class="n">${x.n}</td><td class="n">${fmt(x.m,1)}</td><td class="n">${fmt(x.m*(1+al),1)}</td><td class="n">${fmt(x.m*(+x.t.wpm||0),0)}</td></tr>`).join('')||'<tr><td colspan="6" class="sub">No lines yet</td></tr>'}</tbody></table></div>
  <h2>By location and category</h2><table><tbody>${Object.entries(cat).sort().map(([k,v])=>`<tr><td>${esc(k)}</td><td class="n">${fmt(v,1)} m</td></tr>`).join('')}</tbody></table>
  <h2>Export</h2><p class="note">Choose what goes into the file. Excel gets one tab per table; the PDF gets the tables first, then the drawings.</p>
- <div class="xo">${ck('lines','LED strip schedule (every line and its length)')}${ck('totals','Totals by LED type')}${ck('power','Power supplies, drivers and DALI zones')}${ck('bom','Driver / PSU bill of materials')}${ck('types','LED type library')}${ck('libs','Driver, PSU and decoder library')}${ck('draw','Marked-up drawings (PDF only)')}</div>
+ <div class="xo">${ck('lines','LED strip schedule (every line and its length)')}${ck('totals','Totals by LED type')}${ck('power','Power supplies, drivers and DALI zones')}${ck('bom','Driver / PSU bill of materials')}${ck('cables','Feed cable schedule (length, size, voltage drop)')}${ck('types','LED type library')}${ck('libs','Driver, PSU and decoder library')}${ck('draw','Marked-up drawings (PDF only)')}${ck('sch','Show drivers, feed cables and DALI bus on the drawings')}</div>
  <div class="fld"><label for="xoLoc">Lines to include</label><select id="xoLoc">${opts(['All','Interior','Exterior'],XO.loc)}</select></div>
  <details class="xs"><summary>Drawings in the PDF (${XO.sheets?XO.sheets.length:withLinesSheets.length} of ${withLinesSheets.length})</summary><div class="row2"><button id="xsAll">All</button><button id="xsNone">None</button></div>${withLinesSheets.map(s=>`<label class="ck"><input type="checkbox" data-xs="${s}"${!XO.sheets||XO.sheets.includes(s)?' checked':''}> ${esc(META.sheets[s].label)}</label>`).join('')}</details>
  <div class="row2"><button class="pri" id="xX">Download Excel</button><button class="pri" id="xP">Download PDF</button><button id="xC">LED strips CSV</button><button id="xCopy">Copy strips table</button></div>
@@ -410,6 +462,7 @@ function exportX(){if(!window.XLSX){msg('Excel library did not load.');return}co
  withLines(LS,()=>{const al=+S.allowance||0;
   if(XO.totals)app(totals().map(x=>({'LED type':x.t.code,Description:x.t.name,Location:x.t.area,IP:x.t.ip,CCT:x.t.cct,Lines:x.n,'Total (m)':+x.m.toFixed(2),'Order incl. allowance (m)':+(x.m*(1+al)).toFixed(1),'W/m':x.t.wpm,'Load (W)':Math.round(x.m*(+x.t.wpm||0))})),'Totals by type');
   if(XO.power)app(powerRows(),'Power & DALI');
+  if(XO.cables)app(cableRows(),'Feed cables');
   if(XO.bom){const BR=powerCalc();app(Object.entries(BR.bom).map(([k,v])=>({Item:k,Qty:v})).concat([{Item:'Total LED load (W)',Qty:Math.round(BR.W)},{Item:'DALI addresses',Qty:BR.addr}]),'Drivers BOM')}});
  if(XO.types)app(S.types.map(t=>({Code:t.code,Description:t.name,Location:t.area,'W/m':t.wpm,IP:t.ip,CCT:t.cct,Control:t.ctrl,V:t.v,'Max run per feed (m)':t.maxRun})),'LED types');
  if(XO.libs){ensurePower();app(S.power.drivers.map(d=>({Type:'DALI driver',Name:d.name,Kind:d.kind,V:d.v,W:d.w})).concat(S.power.psus.map(d=>({Type:'PSU',Name:d.name,Kind:'',V:d.v,W:d.w}))).concat(S.power.decoders.map(d=>({Type:'Decoder',Name:d.name,Kind:d.kind,V:'',W:'',  'A per ch':d.apc}))),'Library')}
