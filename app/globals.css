@@ -1,0 +1,29 @@
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#f6f6f7,#1c1e21);--ink:light-dark(#111214,#ececef);--mute:light-dark(#5d6168,#9a9fa8);--line:light-dark(#c9ccd1,#33363c);--acc:#ff4f00;--sheet:light-dark(#ffffff,#2a2c30)}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Geist,system-ui,sans-serif}
+a{color:inherit}
+.wrap{max-width:980px;margin:0 auto;padding:20px 16px 60px}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:22px}
+.top h1{font-size:20px;margin:0;letter-spacing:-.01em}
+.top .sp{flex:1}
+.mark{width:28px;height:28px;border-radius:6px;background:var(--acc);display:grid;place-items:center;color:#fff;font-weight:700}
+.btn{min-height:40px;padding:0 14px;border:1px solid var(--line);background:var(--panel);border-radius:8px;cursor:pointer;font:inherit;color:inherit;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.btn:hover{border-color:var(--mute)}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn:disabled{opacity:.5;cursor:default}
+input.txt{min-height:40px;border:1px solid var(--line);background:var(--sheet);border-radius:8px;padding:0 10px;font:inherit;color:inherit;font-size:16px;flex:1;min-width:0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin:12px 0}
+.list{display:grid;gap:10px}
+.proj{display:flex;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;text-decoration:none}
+.proj:hover{border-color:var(--acc)}
+.proj b{font-size:16px}
+.sub{color:var(--mute);font-size:13px}
+.pill{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:2px 8px;color:var(--mute);white-space:nowrap}
+.pbar{height:6px;border-radius:9px;background:var(--line);overflow:hidden;margin-top:8px}.pbar i{display:block;height:100%;background:var(--acc)}
+.note{font-size:13px;color:var(--mute)}
+.err{color:#d33}
+h2{font-size:16px;margin:0 0 8px}
+.center{min-height:80vh;display:grid;place-items:center}
+code{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
