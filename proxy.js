@@ -10,7 +10,7 @@ export default hasClerk
 
 export const config = {
   matcher: [
-    '/((?!_next|vendor|editor\\.(?:js|css)|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|webmanifest)).*)',
+    '/((?!_next|vendor|(?:editor|lighting)\\.(?:js|css)|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|webmanifest)).*)',
     '/(api|trpc)(.*)',
   ],
 };

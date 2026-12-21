@@ -17,6 +17,7 @@ let draft=null;          // {pts:[], arcs:{}, pendingMid:null}
 let selId=null, selV=-1, hover=null, cur=null, calPts=null;
 let undo=[], redo=[], dirty=false;
 const stage=$('#stage'), cv=$('#cv'), ov=$('#ov');
+const HK={};
 
 /* ---------- persistence (browser draft) ---------- */
 const LSK='ledtakeoff-draft-'+PID;
@@ -111,13 +112,13 @@ function draw(){if(!META||!META.sheets[sheet]){ov.innerHTML='';$('#hScale').text
    h+=`<text x="${s[0]+14}" y="${s[1]+22}" fill="#ff4f00">${draft.pendingMid?'curve':'segment '+fmt(seg,3)+' m'} · total ${fmt(lt,3)} m</text>`}}
  if(calPts){calPts.forEach(p=>{const s=W2S(p);h+=`<circle cx="${s[0]}" cy="${s[1]}" r="5" fill="#0a7cff"/>`});if(calPts.length===1&&cur){const a=W2S(calPts[0]),b=W2S(cur);h+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#0a7cff" stroke-width="2"/>`}}
  if(hover){const s=W2S(hover);h+=`<circle cx="${s[0]}" cy="${s[1]}" r="9" fill="none" stroke="#00c27a" stroke-width="2"/>`}
- h+=schTop;ov.innerHTML=h;
- $('#drawBar').hidden=!(tool==='draw'&&draft&&draft.pts.length);$('#dFin').disabled=!(draft&&draft.pts.length>=2);
+ if(HK.overlay)h+=HK.overlay();h+=schTop;if(HK.overlayTop)h+=HK.overlayTop();ov.innerHTML=h;
+ $('#drawBar').hidden=!((tool==='draw'&&draft&&draft.pts.length)||(HK.barOn&&HK.barOn()));$('#dFin').disabled=HK.barOn&&HK.barOn()?!HK.barFin():!(draft&&draft.pts.length>=2);
  const sc=META.sheets[sheet];$('#hScale').textContent=!sc?'':S.cal[sheet]?`Calibrated 1:${fmt(S.cal[sheet]/PT,1)}`:(sc.scale?`Scale 1:${fmt(sc.scale,sc.scale%1?2:0)}`:'Scale not set – calibrate');
  $('#hZoom').textContent=`Zoom ${fmt(view.z/ (stage.getBoundingClientRect().width/sc.w),1)}×`;
  $('#hCur').textContent=cur?`x ${fmt(cur[0]*mpp(sheet),3)} m · y ${fmt(cur[1]*mpp(sheet),3)} m`:'';
  tipUI()}
-function tipUI(){const t=$('#tip');let s='';
+function tipUI(){const t=$('#tip');let s='';if(HK.tip){const x=HK.tip(tool);if(x){t.textContent=x;return}}
  if(tool==='draw')s=draft&&draft.pts.length?(draft.pendingMid?'Curve: tap the end point':(arcNext?'Curve: tap a point on the curve':'Tap the next corner, then press Finish line')):'Tap the start of a new LED line';
  else if(tool==='cal')s=calPts&&calPts.length?'Click the other end of the known dimension':'Calibrate: click one end of a known dimension';
  else s='Click a line to select · drag handles to edit';
@@ -128,7 +129,7 @@ function snap(w,ev,from){let p=w;hover=null;
  if(from&&(ortho||ev.shiftKey)){const d=sub(w,from),a=Math.atan2(d[1],d[0]),st=Math.PI/4,q=Math.round(a/st)*st,l=len(d);p=[from[0]+Math.cos(q)*l,from[1]+Math.sin(q)*l]}
  if(ev.altKey)return p;
  const tol=10/view.z;let best=null,bd=tol;
- const cand=[];for(const L of S.lines)if(L.sheet===sheet&&!(L.id===selId&&selV>=0))cand.push(...L.pts);if(draft)cand.push(...draft.pts);
+ const cand=[];for(const L of S.lines)if(L.sheet===sheet&&!(L.id===selId&&selV>=0))cand.push(...L.pts);if(draft)cand.push(...draft.pts);if(HK.cands)cand.push(...HK.cands());
  const sn=META.snaps[sheet]||[];
  for(const c of cand){const d=Math.hypot(c[0]-p[0],c[1]-p[1]);if(d<bd){bd=d;best=c}}
  if(!best)for(const c of sn){const d=Math.hypot(c[0]-p[0],c[1]-p[1]);if(d<bd){bd=d;best=c}}
@@ -141,6 +142,7 @@ function local(ev){const r=stage.getBoundingClientRect();return[ev.clientX-r.lef
 stage.addEventListener('pointerdown',ev=>{stage.setPointerCapture(ev.pointerId);ptrs.set(ev.pointerId,local(ev));
  if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch={d:len(sub(a,b)),z:view.z,c:S2W(mul(add(a,b),.5))};drag=null;return}
  const s=local(ev),w=S2W(s);const t=ev.target;
+ if(HK.down){const r=HK.down(ev,w,s,t,tool);if(r){drag=r;return}}
  const eqEl=t.closest&&t.closest('[data-eq]');if(eqEl&&CAN&&tool==='sel'&&SCH){const dd=SCH.drivers.find(x=>x.id===eqEl.dataset.eq);if(dd){snapshot();drag={k:'eq',id:dd.id,off:sub(w,[dd.x,dd.y]),moved:false};return}}
  if(tool==='sel'&&t.dataset&&t.dataset.v!==undefined){selV=+t.dataset.v;snapshot();drag={k:'v',moved:false};draw();panel();return}
  if(tool==='sel'&&t.dataset&&t.dataset.m!==undefined){snapshot();drag={k:'m',i:+t.dataset.m,moved:false};return}
@@ -151,13 +153,16 @@ stage.addEventListener('pointermove',ev=>{const s=local(ev);if(ptrs.has(ev.point
  if(drag&&drag.k==='pan'&&ptrs.size){const d=sub(s,drag.s);if(len(d)>4)drag.moved=true;if(drag.moved){view={...drag.v,x:drag.v.x-d[0]/view.z,y:drag.v.y-d[1]/view.z};queue()}}
  if(drag&&drag.k==='v'){const L=S.lines.find(l=>l.id===selId);const prev=selV>0?L.pts[selV-1]:null;const p=snap(w,ev,prev);L.pts[selV]=p;drag.moved=true;dirtyLive()}
  if(drag&&drag.k==='eq'){const p=sub(w,drag.off);if(!S.equip)S.equip={};S.equip[drag.id]={sheet,x:p[0],y:p[1]};drag.moved=true;dirtyLive()}
+ if(drag&&drag.k==='ext'){drag.move(w,ev);drag.moved=true;touch();draw();return}
  if(drag&&drag.k==='m'){const L=S.lines.find(l=>l.id===selId);L.arcs[drag.i]=w;drag.moved=true;dirtyLive()}
  if(tool==='draw'&&draft){const last=draft.pts[draft.pts.length-1];cur=snap(w,ev,draft.pendingMid?null:last)}
+ else if(HK.moveTool&&HK.moveTool(tool,w,ev)){}
  else if(tool==='draw'||tool==='cal'){cur=snap(w,ev,calPts&&calPts[0])}else{cur=w;hover=null}
  draw()});
 function dirtyLive(){touch();draw()}
 stage.addEventListener('pointerup',ev=>{ptrs.delete(ev.pointerId);if(pinch){if(ptrs.size<2)pinch=null;return}
  const d=drag;drag=null;if(!d)return;
+ if(d.k==='ext'){if(!d.moved)undo.pop();if(d.up)d.up(d.moved);panel();draw();return}
  if(d.k==='v'||d.k==='m'||d.k==='eq'){if(!d.moved)undo.pop();panel();draw();return}
  if(d.moved||d.btn===2)return;
  const s=local(ev),w=S2W(s),now=Date.now(),dbl=now-lastTap<320;lastTap=now;
@@ -169,6 +174,7 @@ stage.addEventListener('pointerup',ev=>{ptrs.delete(ev.pointerId);if(pinch){if(p
   if(draft.pendingMid){draft.arcs[draft.pts.length-1]=draft.pendingMid;draft.pendingMid=null;arcNext=false;toolsUI()}
   draft.pts.push(p);draw();return}
  if(tool==='cal'){const p=snap(w,ev);calPts=(calPts||[]).concat([p]);if(calPts.length===2)askCal();draw();return}
+ if(HK.tap&&HK.tap(tool,w,ev,s,dbl))return;
  if(tool==='sel'){
   const hit=pick(s);
   if(dbl&&hit&&hit.id===selId&&hit.seg>=0){change(()=>{const L=S.lines.find(l=>l.id===selId);delete L.arcs[hit.seg];shiftKeys(L,hit.seg+1,1);L.pts.splice(hit.seg+1,0,w);selV=hit.seg+1});return}
@@ -183,7 +189,7 @@ function shiftKeys(L,from,by){const re=o=>{const n={};for(const k in o){const i=
 
 /* ---------- drawing lifecycle ---------- */
 let last={type:null,cat:'Ceiling',room:'',mult:1};
-function finish(){if(!CAN){draft=null;return}if(!draft||draft.pts.length<2){draft=null;draw();return}
+function finish(){if(HK.finish&&HK.finish())return;if(!CAN){draft=null;return}if(!draft||draft.pts.length<2){draft=null;draw();return}
  const s=META.sheets[sheet];const t=last.type||defaultType(s);const ty=typ(t);
  const L={id:'L'+(S.next),ref:refFor(s),sheet,pts:draft.pts,arcs:draft.arcs,rad:{},type:t,area:ty.area||'Interior',cat:last.cat,deck:s.deck==='All decks'?deckFromY():s.deck,room:last.room||roomFromLabel(s),mult:1,extra:0,note:''};
  change(()=>{S.next++;S.lines.push(L);selId=null;selV=-1});draft=null;cur=null;hover=null;draw();toast(`${L.ref} finished · ${fmt(lineLen(L),2)} m. Tap the drawing to start the next line, or tap the line to edit it.`)}
@@ -203,6 +209,7 @@ function dialog(html,cb){const d=$('#dlg');$('#dlgF').innerHTML=html;d.onclose=(
 /* ---------- keys ---------- */
 window.addEventListener('keydown',ev=>{if(/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName))return;
  const k=ev.key.toLowerCase();
+ if(HK.key&&HK.key(k,ev))return;
  if((ev.ctrlKey||ev.metaKey)&&k==='z'){ev.preventDefault();doUndo();return}
  if((ev.ctrlKey||ev.metaKey)&&(k==='y'||(ev.shiftKey&&k==='z'))){ev.preventDefault();doRedo();return}
  if(k==='escape'){draft=null;calPts=null;arcNext=false;toolsUI();draw()}
@@ -216,10 +223,10 @@ function doRedo(){if(!redo.length)return;undo.push(JSON.stringify(S));S=JSON.par
 /* ---------- toolbar ---------- */
 const db=$('#drawBar');['pointerdown','pointerup','pointermove','wheel','dblclick'].forEach(e=>db.addEventListener(e,ev=>ev.stopPropagation()));
 $('#dFin').onclick=()=>finish();
-$('#dBack').onclick=()=>{if(!draft)return;if(draft.pendingMid){draft.pendingMid=null}else{draft.pts.pop();delete draft.arcs[draft.pts.length-1]}if(!draft.pts.length)draft=null;draw()};
-$('#dCan').onclick=()=>{draft=null;arcNext=false;toolsUI();draw()};
+$('#dBack').onclick=()=>{if(HK.back&&HK.back())return;if(!draft)return;if(draft.pendingMid){draft.pendingMid=null}else{draft.pts.pop();delete draft.arcs[draft.pts.length-1]}if(!draft.pts.length)draft=null;draw()};
+$('#dCan').onclick=()=>{if(HK.cancel)HK.cancel();draft=null;arcNext=false;toolsUI();draw()};
 function setTool(t){if(!CAN&&t!=='sel')t='sel';tool=t;if(t!=='draw'){draft=null;arcNext=false}if(t!=='cal')calPts=null;stage.classList.toggle('sel',t==='sel');toolsUI();draw()}
-function toolsUI(){$('#tSel').classList.toggle('on',tool==='sel');$('#tDraw').classList.toggle('on',tool==='draw');$('#tCal').classList.toggle('on',tool==='cal');$('#tArc').classList.toggle('on',arcNext);$('#tOrtho').classList.toggle('on',ortho);$('#tRef').classList.toggle('on',showRef);$('#tSch').classList.toggle('on',showSch)}
+function toolsUI(){$('#tSel').classList.toggle('on',tool==='sel');$('#tDraw').classList.toggle('on',tool==='draw');$('#tCal').classList.toggle('on',tool==='cal');$('#tArc').classList.toggle('on',arcNext);$('#tOrtho').classList.toggle('on',ortho);$('#tRef').classList.toggle('on',showRef);$('#tSch').classList.toggle('on',showSch);if(HK.toolsUI)HK.toolsUI(tool)}
 $('#tSel').onclick=()=>setTool('sel');$('#tDraw').onclick=()=>setTool('draw');$('#tCal').onclick=()=>setTool('cal');
 $('#tArc').onclick=()=>{if(tool!=='draw')setTool('draw');arcNext=!arcNext;toolsUI();draw()};$('#tOrtho').onclick=()=>{ortho=!ortho;toolsUI()};
 $('#tRef').onclick=()=>{showRef=!showRef;toolsUI();draw()};$('#tSch').onclick=()=>{showSch=!showSch;toolsUI();draw();if(showSch){setTool('sel');toast('Schematic on: drivers, feed cables and DALI bus. Drag a driver box to its real location.')}};$('#tFit').onclick=fit;$('#bUndo').onclick=doUndo;$('#bRedo').onclick=doRedo;
@@ -232,7 +239,7 @@ const curTab=()=>$('#tabSel').value;
 function opts(list,v){return list.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('')}
 function typeOpts(v){return S.types.map(t=>`<option value="${esc(t.id)}"${t.id===v?' selected':''}>${esc(t.code)} · ${esc(t.area)}</option>`).join('')}
 function panel(){if(!META)return;const t=curTab();
- if(t==='line')paneLine();if(t==='lines')paneLines();if(t==='types')paneTypes();if(t==='sum')paneSum();if(t==='dw')paneDrawings();if(t==='power')panePower()}
+ if(HK.panelPre&&HK.panelPre(t))return;if(t==='line')paneLine();if(t==='lines')paneLines();if(t==='types')paneTypes();if(t==='sum')paneSum();if(t==='dw')paneDrawings();if(t==='power')panePower();if(HK.panel)HK.panel(t)}
 function paneLine(){const el=$('#p-line');const L=S.lines.find(l=>l.id===selId);
  const ban='';
  if(!L){const s=META.sheets[sheet];el.innerHTML=ban+`<div class="sub">${esc(s?s.label:'')}</div><div class="sub">${s?`${esc(s.src||'')} · page ${s.srcPage||s.page||1} · ${S.cal[s.i]?'calibrated':(s.scale?'scale 1:'+fmt(s.scale,s.scale%1?2:0):'scale not set')}${s.note?' · '+esc(s.note):''}`:'No drawing open'}</div>
@@ -275,11 +282,11 @@ function paneLines(){const el=$('#p-lines');const ls=S.lines.filter(l=>linesFilt
  el.innerHTML=`<div class="row2"><button id="fa" class="${linesFilter==='all'?'on':''}">All sheets</button><button id="fs" class="${linesFilter==='sheet'?'on':''}">This sheet</button></div>
  ${ls.length?`<div class="scroll"><table><thead><tr><th></th><th>Ref</th><th>Room</th><th>Type</th><th>Cat.</th><th class="n">Total m</th></tr></thead><tbody>${ls.map(L=>`<tr class="pick${L.id===selId?' cur':''}" data-id="${esc(L.id)}"><td><span class="sw" style="background:${esc(typ(L.type).color)}"></span></td><td>${esc(L.ref)}</td><td>${esc(L.room)}<div class="sub">${esc(L.deck)}</div></td><td>${esc(typ(L.type).code)}</td><td>${esc(L.cat)}</td><td class="n">${fmt(total(L))}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No lines yet. Pick a sheet and press Draw line.</div>'}`;
  $('#fa').onclick=()=>{linesFilter='all';paneLines()};$('#fs').onclick=()=>{linesFilter='sheet';paneLines()};bindRows(el)}
-function paneTypes(){ensurePower();const el=$('#p-types');
- el.innerHTML=`<p class="note">Your LED library. Each line takes one type; the colour is how it shows on the drawing. The four starting types follow your current specs (COB tunable white inside, IP67 neon flex outside); W/m values are typical figures, so replace them with your supplier's data.</p>
- <div class="scroll"><table class="ty"><thead><tr><th></th><th>Code</th><th>Description</th><th>Loc.</th><th class="n">W/m</th><th>IP</th><th>CCT</th><th>Control</th><th class="n">V</th><th class="n">Max run m</th><th></th></tr></thead><tbody>
- ${S.types.map((t,i)=>`<tr><td><input type="color" data-i="${i}" data-f="color" value="${esc(t.color)}" aria-label="Colour"></td><td><input data-i="${i}" data-f="code" value="${esc(t.code)}" aria-label="Code"></td><td><input data-i="${i}" data-f="name" value="${esc(t.name)}" aria-label="Description"></td><td><select data-i="${i}" data-f="area" aria-label="Location">${opts(['Interior','Exterior'],t.area)}</select></td><td><input data-i="${i}" data-f="wpm" type="number" step="0.1" value="${esc(t.wpm)}" aria-label="Watts per metre"></td><td><input data-i="${i}" data-f="ip" value="${esc(t.ip)}" aria-label="IP rating"></td><td><input data-i="${i}" data-f="cct" value="${esc(t.cct)}" aria-label="Colour temperature"></td><td><select data-i="${i}" data-f="ctrl" aria-label="Control">${opts(CTRL,t.ctrl)}</select></td><td><input data-i="${i}" data-f="v" type="number" step="1" value="${esc(t.v)}" aria-label="Voltage"></td><td><input data-i="${i}" data-f="maxRun" type="number" step="0.5" value="${esc(t.maxRun)}" aria-label="Max run per feed"></td><td><button data-del="${i}" title="Remove type" aria-label="Remove type">×</button></td></tr>`).join('')}
- </tbody></table></div><div class="row2"><button id="tAddI">Add interior type</button><button id="tAddE">Add exterior type</button></div>`;
+function paneTypes(){ensurePower();const el=$('#p-types');const showT=t=>!HK.stripShow||HK.stripShow(t);
+ el.innerHTML=`<div id="tyHead"></div><h2 style="margin-top:6px">LED strips</h2><p class="note">Your LED library. Each line takes one type; the colour is how it shows on the drawing. The four starting types follow your current specs (COB tunable white inside, IP67 neon flex outside); W/m values are typical figures, so replace them with your supplier's data.</p>
+ <div class="scroll"><table class="ty"><thead><tr><th></th><th>Code</th><th>Description</th><th>Loc.</th><th class="n">W/m</th><th>IP</th><th>CCT</th><th>Control</th><th class="n">V</th><th class="n">Max run m</th><th class="n">lm/m</th><th></th></tr></thead><tbody>
+ ${S.types.map((t,i)=>!showT(t)?'':`<tr><td><input type="color" data-i="${i}" data-f="color" value="${esc(t.color)}" aria-label="Colour"></td><td><input data-i="${i}" data-f="code" value="${esc(t.code)}" aria-label="Code"></td><td><input data-i="${i}" data-f="name" value="${esc(t.name)}" aria-label="Description"></td><td><select data-i="${i}" data-f="area" aria-label="Location">${opts(['Interior','Exterior'],t.area)}</select></td><td><input data-i="${i}" data-f="wpm" type="number" step="0.1" value="${esc(t.wpm)}" aria-label="Watts per metre"></td><td><input data-i="${i}" data-f="ip" value="${esc(t.ip)}" aria-label="IP rating"></td><td><input data-i="${i}" data-f="cct" value="${esc(t.cct)}" aria-label="Colour temperature"></td><td><select data-i="${i}" data-f="ctrl" aria-label="Control">${opts(CTRL,t.ctrl)}</select></td><td><input data-i="${i}" data-f="v" type="number" step="1" value="${esc(t.v)}" aria-label="Voltage"></td><td><input data-i="${i}" data-f="maxRun" type="number" step="0.5" value="${esc(t.maxRun)}" aria-label="Max run per feed"></td><td><input data-i="${i}" data-f="lmpm" type="number" step="10" value="${esc(t.lmpm||Math.round((+t.wpm||0)*90))}" aria-label="Lumens per metre"></td><td><button data-del="${i}" title="Remove type" aria-label="Remove type">×</button></td></tr>`).join('')}
+ </tbody></table></div><div class="row2"><button id="tAddI">Add interior type</button><button id="tAddE">Add exterior type</button></div><div id="tyFx"></div>`;
  el.querySelectorAll('[data-f]').forEach(i=>i.onchange=()=>change(()=>{const t=S.types[+i.dataset.i];t[i.dataset.f]=i.type==='number'?+i.value:i.value}));
  el.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const t=S.types[+b.dataset.del];const used=S.lines.filter(l=>l.type===t.id).length;if(used){b.textContent='In use';return}change(()=>S.types.splice(+b.dataset.del,1))});
  const addT=a=>change(()=>{let n=1;while(S.types.some(t=>t.id==='T'+n))n++;S.types.push({id:'T'+n,code:(a==='Interior'?'INT-':'EXT-')+'NEW'+n,name:'',area:a,wpm:10,ip:a==='Interior'?'IP20':'IP67',cct:'',color:a==='Interior'?'#b0418d':'#3b5bdb',ctrl:'Single',v:24,maxRun:5})});
@@ -403,10 +410,10 @@ function withLines(ls,fn){const keep=S.lines;S.lines=ls;try{return fn()}finally{
 const PNAME=()=>(PROJ.name||'LED takeoff').replace(/[^A-Za-z0-9 ._-]+/g,' ').trim();
 async function exportPDF(){if(!window.PDFLib){msg('PDF library did not load.');return}const{PDFDocument,StandardFonts,rgb}=PDFLib;
  const LS=filtLines();const doc=await PDFDocument.create();const F=await doc.embedFont(StandardFonts.Helvetica),B=await doc.embedFont(StandardFonts.HelveticaBold);
- const today=new Date().toISOString().slice(0,10);let pg=null,y;const W=842,H=595;const title=asc(PROJ.name||'LED takeoff')+' - LED strip takeoff';
+ const today=new Date().toISOString().slice(0,10);let pg=null,y;const W=842,H=595;const title=asc(PROJ.name||'LED takeoff')+((S.fx&&S.fx.length)?' - lighting takeoff':' - LED strip takeoff');
  const newP=t=>{pg=doc.addPage([W,H]);pg.drawText(title,{x:36,y:H-40,size:15,font:B});pg.drawText(asc(t)+'   '+today+(XO.loc!=='All'?'   ('+XO.loc+' only)':''),{x:36,y:H-56,size:9,font:F,color:rgb(.35,.35,.35)});y=H-80};
  const row=(cols,xs,f=F,sz=8)=>{if(y<40)newP('continued');cols.forEach((c,i)=>{if(c!=null&&c!=='')pg.drawText(asc(c).slice(0,i===2?34:70),{x:xs[i],y,size:sz,font:f})});y-=12};
- const drawSheets=[...new Set(LS.map(l=>l.sheet))].filter(s=>META.sheets[s]&&(!XO.sheets||XO.sheets.includes(s))).sort((a,b)=>a-b);
+ const drawSheets=[...new Set(LS.map(l=>l.sheet).concat(HK.pdfSheets?HK.pdfSheets(XO):[]))].filter(s=>META.sheets[s]&&(!XO.sheets||XO.sheets.includes(s))).sort((a,b)=>a-b);
  withLines(LS,()=>{
  if(XO.lines){newP('LED strip schedule');const xs=[36,90,150,330,420,480,540,600,660,720];row(['Ref','Deck','Room','LED type','Category','Plan m','x','Total m','W','Sheet'],xs,B);
   for(const L of LS.slice().sort((a,b)=>a.ref.localeCompare(b.ref,undefined,{numeric:true}))){const t=typ(L.type);row([L.ref,L.deck,L.room,t.code,L.cat,fmt(lineLen(L),2),String(+L.mult||1),fmt(total(L),2),fmt(total(L)*(+t.wpm||0),0),(META.sheets[L.sheet]||{}).label||''],xs)}}
@@ -418,6 +425,7 @@ async function exportPDF(){if(!window.PDFLib){msg('PDF library did not load.');r
  if(XO.cables){newP('Drivers, circuits and feed cables (route x1.1 + 0.5 m, copper, max drop '+((S.power.maxVd||3))+'%)');const cx=[36,76,250,320,400,450,495,545,600,650,700];row(['Circuit','Driver','DALI','Line','Feed','Strip m','W','Route m','mm2','Drop %','Sheet'],cx,B);for(const c of cableRows())row([c.Circuit,c.From,c.DALI,c['To LED line'],c.Feed.replace('section ','s').replace('whole run','1').replace(', copy ',' c'),fmt(c['Strip (m)'],2),String(c['Load (W)']),c['Route length (m)']===''?'-':fmt(c['Route length (m)'],1),String(c['Cable (mm²)']),c['Voltage drop %']===''?'-':fmt(c['Voltage drop %'],1),String(c.Sheet).slice(0,22)],cx)}
  if(XO.types){newP('LED type library');row(['Code','Description','Loc.','W/m','IP','CCT','Control','V'],[36,120,380,440,490,540,640,720],B);for(const t of S.types)row([t.code,t.name,t.area,String(t.wpm),t.ip,t.cct,t.ctrl,String(t.v)],[36,120,380,440,490,540,640,720])}
  if(XO.libs){newP('Driver, PSU and decoder library');for(const d of S.power.drivers)row([d.name,d.kind,d.v+' V',d.w+' W'],[36,400,500,560]);y-=6;for(const d of S.power.psus)row([d.name,'',d.v+' V',d.w+' W'],[36,400,500,560]);y-=6;for(const d of S.power.decoders)row([d.name,d.kind,'',d.apc+' A/ch'],[36,400,500,560])}
+ if(HK.pdfTables)HK.pdfTables({newP,row,B,F,XO});
  });
  const SC=XO.sch?withLines(LS,()=>schem()):null;
  if(XO.draw){for(let si=0;si<drawSheets.length;si++){const s=drawSheets[si],m=META.sheets[s];msg(`Building PDF… drawing ${si+1} of ${drawSheets.length}`);
@@ -433,9 +441,11 @@ async function exportPDF(){if(!window.PDFLib){msg('PDF library did not load.');r
    for(const o of SC.off.filter(o=>o.L.sheet===s)){const q=D(o.p);p.drawText(asc(`${o.c.id} to ${o.d.tag} on ${(META.sheets[o.d.sheet]||{}).label||''}`),{x:q[0]+bf,y:q[1]-bf*1.5,size:bf*.9,font:F,color:blue})}
    for(const d of SC.drivers.filter(d=>d.sheet===s)){const q=D([d.x,d.y]);const l1=asc(`${d.tag} ${d.unitShort}`),l2=asc(`${fmt(d.W,0)} W ${fmt(d.load*100,0)}% ${d.circuits.length} circ.${d.addr.length?' Bus '+d.addr[0].bus+' A'+d.addr.map(a=>a.a).join('/'):''}`);const ww=Math.max(F.widthOfTextAtSize(l1,bf),F.widthOfTextAtSize(l2,bf))+bf*1.4;
     p.drawRectangle({x:q[0]-ww/2,y:q[1]-bh*.55,width:ww,height:bh*1.3,color:rgb(1,1,1),borderColor:d.load>1?red:blue,borderWidth:lw*.5});p.drawText(l1,{x:q[0]-ww/2+bf*.7,y:q[1]+bh*.25,size:bf,font:B});p.drawText(l2,{x:q[0]-ww/2+bf*.7,y:q[1]-bh*.3,size:bf,font:F,color:blue})}}
+ if(HK.pdfSheet)HK.pdfSheet(p,s,inv,{F,B,lw,fs,w,XO});
   const tl=apT(inv,[0,0]);const head=asc(`LED markup - ${m.label} - ${Ls.length} lines, ${fmt(Ls.reduce((a,l)=>a+total(l),0),2)} m - ${today}`);const hs=fs*1.3;
   p.drawRectangle({x:tl[0]+hs,y:tl[1]-hs*2.6,width:B.widthOfTextAtSize(head,hs)+hs,height:hs*1.8,color:rgb(1,1,1),borderColor:rgb(1,.31,0),borderWidth:lw*.6});p.drawText(head,{x:tl[0]+hs*1.5,y:tl[1]-hs*2.05,size:hs,font:B,color:rgb(.1,.1,.1)});
   let ly=tl[1]-hs*3.6;for(const id of [...new Set(Ls.map(l=>l.type))]){const t=typ(id);p.drawRectangle({x:tl[0]+hs*1.5,y:ly,width:hs*1.6,height:hs*.5,color:hex(t.color)});p.drawText(asc(`${t.code} - ${t.name}`),{x:tl[0]+hs*3.5,y:ly,size:fs,font:F});ly-=hs*1.2}}}
+ if(HK.pdfEnd)await HK.pdfEnd(doc,{F,B,XO,title,today});
  if(!doc.getPageCount()){msg('Nothing selected to export.');return}
  msg('Saving PDF…');const out=await doc.save();saveFile(PNAME()+' LED takeoff.pdf',new Blob([out],{type:'application/pdf'}))}
 function totals(){const by={};for(const L of S.lines){const t=typ(L.type);const k=L.type;by[k]=by[k]||{t,n:0,m:0,area:L.area};by[k].n++;by[k].m+=total(L)}return Object.values(by).sort((a,b)=>a.t.area.localeCompare(b.t.area)||b.m-a.m)}
@@ -447,9 +457,10 @@ function paneSum(){const el=$('#p-sum');const T=totals(),al=+S.allowance||0;cons
  <div class="fld"><label for="aw">Allowance %</label><input id="aw" type="number" min="0" step="1" value="${fmt(al*100,0)}"${CAN?'':' disabled'}></div>
  <h2>By LED type</h2><div class="scroll"><table><thead><tr><th>Type</th><th>Loc.</th><th class="n">Lines</th><th class="n">m</th><th class="n">Order m</th><th class="n">W</th></tr></thead><tbody>
  ${T.map(x=>`<tr><td><span class="sw" style="background:${esc(x.t.color)}"></span> ${esc(x.t.code)}</td><td>${esc(x.t.area)}</td><td class="n">${x.n}</td><td class="n">${fmt(x.m,1)}</td><td class="n">${fmt(x.m*(1+al),1)}</td><td class="n">${fmt(x.m*(+x.t.wpm||0),0)}</td></tr>`).join('')||'<tr><td colspan="6" class="sub">No lines yet</td></tr>'}</tbody></table></div>
+ ${HK.sumExtra?HK.sumExtra():''}
  <h2>By location and category</h2><table><tbody>${Object.entries(cat).sort().map(([k,v])=>`<tr><td>${esc(k)}</td><td class="n">${fmt(v,1)} m</td></tr>`).join('')}</tbody></table>
  <h2>Export</h2><p class="note">Choose what goes into the file. Excel gets one tab per table; the PDF gets the tables first, then the drawings.</p>
- <div class="xo">${ck('lines','LED strip schedule (every line and its length)')}${ck('totals','Totals by LED type')}${ck('power','Power supplies, drivers and DALI zones')}${ck('bom','Driver / PSU bill of materials')}${ck('cables','Drivers, circuits and feed cables')}${ck('types','LED type library')}${ck('libs','Driver, PSU and decoder library')}${ck('draw','Marked-up drawings (PDF only)')}${ck('sch','Show drivers, feed cables and DALI bus on the drawings')}</div>
+ <div class="xo">${ck('lines','LED strip schedule (every line and its length)')}${ck('totals','Totals by LED type')}${ck('power','Power supplies, drivers and DALI zones')}${ck('bom','Driver / PSU bill of materials')}${ck('cables','Drivers, circuits and feed cables')}${ck('types','LED type library')}${ck('libs','Driver, PSU and decoder library')}${ck('draw','Marked-up drawings (PDF only)')}${ck('sch','Show drivers, feed cables and DALI bus on the drawings')}${HK.sumChecks?HK.sumChecks(ck):''}</div>
  <div class="fld"><label for="xoLoc">Lines to include</label><select id="xoLoc">${opts(['All','Interior','Exterior'],XO.loc)}</select></div>
  <details class="xs"><summary>Drawings in the PDF (${XO.sheets?XO.sheets.length:withLinesSheets.length} of ${withLinesSheets.length})</summary><div class="row2"><button id="xsAll">All</button><button id="xsNone">None</button></div>${withLinesSheets.map(s=>`<label class="ck"><input type="checkbox" data-xs="${s}"${!XO.sheets||XO.sheets.includes(s)?' checked':''}> ${esc(META.sheets[s].label)}</label>`).join('')}</details>
  <div class="row2"><button class="pri" id="xX">Download Excel</button><button class="pri" id="xP">Download PDF</button><button id="xC">LED strips CSV</button><button id="xCopy">Copy strips table</button></div>
@@ -476,6 +487,7 @@ function exportX(){if(!window.XLSX){msg('Excel library did not load.');return}co
   if(XO.bom){const BR=powerCalc();app(Object.entries(BR.bom).map(([k,v])=>({Item:k,Qty:v})).concat([{Item:'Total LED load (W)',Qty:Math.round(BR.W)},{Item:'DALI addresses',Qty:BR.addr}]),'Drivers BOM')}});
  if(XO.types)app(S.types.map(t=>({Code:t.code,Description:t.name,Location:t.area,'W/m':t.wpm,IP:t.ip,CCT:t.cct,Control:t.ctrl,V:t.v,'Max run per feed (m)':t.maxRun})),'LED types');
  if(XO.libs){ensurePower();app(S.power.drivers.map(d=>({Type:'DALI driver',Name:d.name,Kind:d.kind,V:d.v,W:d.w})).concat(S.power.psus.map(d=>({Type:'PSU',Name:d.name,Kind:'',V:d.v,W:d.w}))).concat(S.power.decoders.map(d=>({Type:'Decoder',Name:d.name,Kind:d.kind,V:'',W:'',  'A per ch':d.apc}))),'Library')}
+ if(HK.xlsx)HK.xlsx(app,XO);
  if(!n){msg('Pick at least one table for Excel.');return}
  const buf=XLSX.write(wb,{bookType:'xlsx',type:'array'});saveFile(PNAME()+' LED takeoff.xlsx',new Blob([buf]))}
 
@@ -552,6 +564,11 @@ async function openShare(){let P;try{P=await api('GET',`/api/projects/${PID}/mem
   document.querySelectorAll('[data-mr]').forEach(s=>s.onchange=async()=>{try{await api('POST',`/api/projects/${PID}/members`,{email:s.dataset.mr,role:s.value});sm('Updated.')}catch(e){sm(e.message)}})}}
 $('#bShare').onclick=openShare;
 $('#pname').onclick=()=>{if(ROLE!=='owner')return;const n=prompt('Project name',PROJ.name);if(n&&n.trim()){api('PATCH',`/api/projects/${PID}`,{name:n.trim()}).then(()=>{PROJ.name=n.trim();$('#pname').textContent=PROJ.name;document.title=PROJ.name+' · LED takeoff'}).catch(e=>toast(e.message))}};
+
+/* ---------- extension bridge ---------- */
+const X={HK,get XO(){return XO},get S(){return S},set S(v){S=v},get META(){return META},get PROJ(){return PROJ},get sheet(){return sheet},get view(){return view},get tool(){return tool},get page(){return page},get CAN(){return CAN},get showSch(){return showSch},
+ $,esc,fmt,opts,W2S,S2W,mpp,PT,change,snapshot,touch,draw,panel,tab,toast,dialog,setTool,toolsUI,snap,typ,lineLen,total,pieces,pointAlong,polyLenPt,powerCalc,schem,zoneOf,getFileBytes,fileBytes,saveFile,msg,asc,hex,invT,vtOf,apT,openSheet,fit,stage,cfg,PID,DECKS,CATS,undoPop:()=>undo.pop(),setDirty:()=>touch(),curTab:()=>curTab(),setCur:v=>{cur=v},getCur:()=>cur,setHover:v=>{hover=v},queue,zoomBox:(x0,y0,x1,y1)=>{const r=stage.getBoundingClientRect();const w=Math.max(20,x1-x0),h=Math.max(20,y1-y0);const z=Math.min(r.width/w,r.height/h)*0.8;view={z,x:(x0+x1)/2-r.width/2/z,y:(y0+y1)/2-r.height/2/z};queue();draw()}};
+if(window.lightingExt)window.lightingExt(X);
 
 /* ---------- boot ---------- */
 pdfjsLib.GlobalWorkerOptions.workerSrc='/vendor/pdf.worker.min.js';
