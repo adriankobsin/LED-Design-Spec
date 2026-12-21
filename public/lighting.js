@@ -37,7 +37,7 @@ function autoH(f){const t=ftype(f.type)||{};const c=ceilAt(f.sheet,[f.x,f.y]);if
 const mountH=f=>(f.h!=null&&f.h!=='')?+f.h:autoH(f);
 function aimOf(f,t){const cat=t.cat;let tilt=+f.tilt||0,rot=+f.rot||0;if(cat==='Uplight')return[0,0,1];if(cat==='Step light'&&!tilt)tilt=60;
  const st=Math.sin(tilt*RAD);return[st*Math.sin(rot*RAD),-st*Math.cos(rot*RAD),-Math.cos(tilt*RAD)]}
-function stripMount(cat,c){switch(cat){case 'Ceiling':return{h:c-0.08,a:[0,0,1],e:0.85};case 'Low level':return{h:0.12,a:[0,0,-1],e:0.8};case 'Cabinet':return{h:0.9,a:[0,0,-1],e:0.8};case 'Wall / vertical':return{h:1.2,a:[0,0,-1],e:0.7};default:return{h:1.0,a:[0,0,-1],e:0.8}}}
+function stripMount(cat,c,L){if(L&&L.h3!=null&&L.h3!==''){const r=stripMount(cat,c);r.h=+L.h3;return r}switch(cat){case 'Ceiling':return{h:c-0.08,a:[0,0,1],e:0.85};case 'Low level':return{h:0.12,a:[0,0,-1],e:0.8};case 'Cabinet':return{h:0.9,a:[0,0,-1],e:0.8};case 'Wall / vertical':return{h:1.2,a:[0,0,-1],e:0.7};default:return{h:1.0,a:[0,0,-1],e:0.8}}}
 
 /* ---------- photometry ---------- */
 function cctOf(t){if(typeof t.cct==='number'&&t.cct>0)return t.cct;const m=String(t.cct||'').match(/\d{4}/g);if(!m)return 3000;return m.length>1?3000:+m[0]}
@@ -60,7 +60,7 @@ function sources(si,fxList){ensure();const m=mppS(si);const out=[];
   const mult=Math.max(1,+L.mult||1);const rgb=rgbK(cctOf(lt));const pcs=X.pieces(L,si);const step=0.3/m;
   for(const pc of pcs){const segs=[];if(pc.k==='A'){const n=Math.max(2,Math.ceil(pc.len/step));for(let i=0;i<n;i++){const t0=pc.t0+pc.dt*(i+.5)/n;segs.push([[pc.c[0]+pc.r*Math.cos(t0),pc.c[1]+pc.r*Math.sin(t0)],pc.len/n])}}
    else{const n=Math.max(1,Math.ceil(pc.len/step));for(let i=0;i<n;i++){const u=(i+.5)/n;segs.push([[pc.a[0]+(pc.b[0]-pc.a[0])*u,pc.a[1]+(pc.b[1]-pc.a[1])*u],pc.len/n])}}
-   for(const[q,lp]of segs){const mt=stripMount(L.cat,ceilAt(si,q));const lm=lmpm*lp*m*mult*mt.e;out.push({p:[q[0]*m,q[1]*m,mt.h],a:mt.a,tbl:LAMB,k:lm,rgb,lm,strip:L})}}}
+   for(const[q,lp]of segs){const mt=stripMount(L.cat,ceilAt(si,q),L);const lm=lmpm*lp*m*mult*mt.e;out.push({p:[q[0]*m,q[1]*m,mt.h],a:mt.a,tbl:LAMB,k:lm,rgb,lm,strip:L})}}}
  return out}
 /* illuminance at a point with surface normal n */
 function evalPt(px,py,pz,nx,ny,nz,srcs,o){let E=0,R=0,G=0,B=0;
@@ -328,7 +328,7 @@ async function open3D(roomId){ensure();const si=cur();if(!X.META.sheets[si]||!X.
  $('#c3x').onclick=()=>close3D();
  try{await loadThree()}catch(e){$('#c3s').textContent='Could not load the 3D engine: '+(e.message||e);return}
  const rid=roomId||(selRoom&&S().rooms.some(r=>r.id===selRoom&&r.sheet===si)?selRoom:'');
- V={si,room:rid,mode:'render',expo:1,cones:true,walls:true,labels:true,sel:selFx,add:false,min:window.innerWidth<820};await build3D(true)}
+ V={si,room:rid,mode:'render',expo:1,cones:true,walls:true,labels:true,sel:selFx,selL:null,add:false,min:window.innerWidth<820};await build3D(true)}
 function close3D(keep){if(V){if(V.ro)V.ro.disconnect();if(V.renderer){V.renderer.dispose();if(V.renderer.forceContextLoss)V.renderer.forceContextLoss()}}V=null;if(keep)return;$('#v3d').hidden=true;$('#v3d').innerHTML='';X.draw();X.panel()}
 function region3D(){const si=V.si,m=mppS(si);let rooms=roomsOn(si);if(V.room)rooms=rooms.filter(r=>r.id===V.room);const pts=[];for(const r of rooms)pts.push(...r.pts);let pad=0.6/m;
  if(!pts.length){for(const f of fxOn(si))pts.push([f.x,f.y]);for(const L of S().lines)if(L.sheet===si)pts.push(...L.pts);pad=1.5/m}
@@ -370,16 +370,36 @@ async function build3D(first){const si=V.si,m=mppS(si);const R=region3D();V.R=R;
    for(let j=0;j<nv;j++)for(let ii=0;ii<nu;ii++){const lx=(ii+.5)/nu*Lw-Lw/2,z=H-(j+.5)/nv*H;const px=mid[0]+xa[0]*lx,py=mid[1]+xa[1]*lx;evalPt(px+n[0]*0.01,py+n[1]*0.01,z,n[0],n[1],0,srcs,o);const k=j*nu+ii;
     E[k]=(o[0]+ind.E)*mf;RGB[k*3]=(o[1]+ind.E*ind.rgb[0])*mf;RGB[k*3+1]=(o[2]+ind.E*ind.rgb[1])*mf;RGB[k*3+2]=(o[3]+ind.E*ind.rgb[2])*mf}
    const bake={nu,nv,E,RGB};const mesh=new T.Mesh(new T.PlaneGeometry(Lw,H),new T.MeshBasicMaterial({map:wallTex(bake,V.mode,V.expo,+r.rw||.5),side:T.FrontSide}));mesh.rotation.y=th;mesh.position.set(mid[0]-cx,H/2,mid[1]-cz);mesh.userData={bake,rho:+r.rw||.5};mesh.visible=V.walls!==false&&V.showWalls!==false;scene.add(mesh);V.walls.push(mesh)}
-  const shp=new T.Shape(P.map(p=>new T.Vector2(p[0]-cx,p[1]-cz)));const cg=new T.ShapeGeometry(shp);let ce=0,cr=[0,0,0];const cpts=P.slice(0,12);for(const p of cpts){evalPt(p[0]*0.9+P.reduce((s,q)=>s+q[0],0)/P.length*0.1,p[1]*0.9+P.reduce((s,q)=>s+q[1],0)/P.length*0.1,H-0.01,0,0,-1,srcs,o);ce+=o[0];cr[0]+=o[1];cr[1]+=o[2];cr[2]+=o[3]}
-  ce=(ce/cpts.length+ind.E)*mf;cr=cr.map((v,k)=>(v/cpts.length+ind.E*ind.rgb[k])*mf);const rc=(+r.rc||.7)/0.7;const ceil=new T.Mesh(cg,new T.MeshBasicMaterial({color:new T.Color(Math.min(1,tone(cr[0]*rc,V.expo)+.03),Math.min(1,tone(cr[1]*rc,V.expo)+.03),Math.min(1,tone(cr[2]*rc,V.expo)+.03)),side:T.FrontSide}));
-  ceil.rotation.x=Math.PI/2;ceil.position.y=H;ceil.userData={ce,cr,rho:+r.rc||.7};scene.add(ceil);V.ceils.push(ceil)}
- V.pick=[];V.fxObj=new Map();const inR=(x,y)=>x>=R.x0&&x<=R.x1&&y>=R.y0&&y<=R.y1;
+  const shp=new T.Shape(P.map(p=>new T.Vector2(p[0]-cx,p[1]-cz)));const cg=new T.ShapeGeometry(shp);const[bx0,bz0,bx1,bz1]=bbox(P);const bw=Math.max(.01,bx1-bx0),bh=Math.max(.01,bz1-bz0);
+  const uv=cg.attributes.uv,pos=cg.attributes.position;for(let k=0;k<pos.count;k++)uv.setXY(k,(pos.getX(k)+cx-bx0)/bw,1-(pos.getY(k)+cz-bz0)/bh);uv.needsUpdate=true;
+  const nu=Math.max(2,Math.min(240,Math.ceil(bw/0.035))),nv=Math.max(2,Math.min(240,Math.ceil(bh/0.035)));const CE=new Float32Array(nu*nv),CR=new Float32Array(nu*nv*3);
+  for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const px=bx0+(i+.5)/nu*bw,pz=bz0+(j+.5)/nv*bh;evalPt(px,pz,H-0.01,0,0,-1,srcs,o);const k=j*nu+i;CE[k]=(o[0]+ind.E)*mf;CR[k*3]=(o[1]+ind.E*ind.rgb[0])*mf;CR[k*3+1]=(o[2]+ind.E*ind.rgb[1])*mf;CR[k*3+2]=(o[3]+ind.E*ind.rgb[2])*mf}
+  const cb={nu,nv,E:CE,RGB:CR};const ceil=new T.Mesh(cg,new T.MeshBasicMaterial({map:wallTex(cb,V.mode,V.expo,+r.rc||.7),side:T.FrontSide}));
+  ceil.rotation.x=Math.PI/2;ceil.position.y=H;ceil.userData={bake:cb,rho:+r.rc||.7};scene.add(ceil);V.ceils.push(ceil)}
+ V.pick=[];V.lpick=[];V.hpick=[];V.fxObj=new Map();V.lObj=new Map();const inR=(x,y)=>x>=R.x0&&x<=R.x1&&y>=R.y0&&y<=R.y1;
  for(const f of fxOn(si)){if(!inR(f.x,f.y))continue;addFx3D(f)}
- for(const L of S().lines){if(L.sheet!==si||L.pts.length<2||!L.pts.some(p=>inR(p[0],p[1])))continue;const lt=X.typ(L.type);const col=new T.Color(...rgbK(cctOf(lt)).map(v=>Math.min(1,v/1.25)));const cp=new T.CurvePath();
-  for(const pc of X.pieces(L,si)){const pts=[];if(pc.k==='A'){const n=Math.max(3,Math.ceil(Math.abs(pc.dt)*8));for(let i=0;i<=n;i++){const t0=pc.t0+pc.dt*i/n;pts.push([pc.c[0]+pc.r*Math.cos(t0),pc.c[1]+pc.r*Math.sin(t0)])}}else pts.push(pc.a,pc.b);
-   for(let i=0;i<pts.length-1;i++){const h1=stripMount(L.cat,ceilAt(si,pts[i])).h,h2=stripMount(L.cat,ceilAt(si,pts[i+1])).h;const A=new T.Vector3(pts[i][0]*m-cx,h1,pts[i][1]*m-cz),B=new T.Vector3(pts[i+1][0]*m-cx,h2,pts[i+1][1]*m-cz);if(A.distanceTo(B)>1e-4)cp.add(new T.LineCurve3(A,B))}}
-  if(cp.curves.length){const tube=new T.Mesh(new T.TubeGeometry(cp,Math.max(8,cp.curves.length*4),0.014,6,false),new T.MeshBasicMaterial({color:col}));scene.add(tube)}}
- scene.background=new T.Color(V.mode==='fc'?0x2a2c30:0x101114);ctl3();const hh=$('#c3h');if(hh)hh.textContent='Drag to orbit · right-drag or two fingers to pan · scroll or pinch to zoom · drag a light to move it';render3D()}
+ for(const L of S().lines){if(L.sheet!==si||L.pts.length<2)continue;const[a0,b0,a1,b1]=bbox(L.pts);if(a1<R.x0||a0>R.x1||b1<R.y0||b0>R.y1)continue;addStrip3D(L)}
+ scene.background=new T.Color(V.mode==='fc'?0x2a2c30:0x101114);ctl3();const hh=$('#c3h');if(hh)hh.textContent='Drag to orbit · right-drag or two fingers to pan · scroll or pinch to zoom · tap a light or LED strip to edit it';render3D()}
+let GRAD=null;function grads(){if(GRAD)return GRAD;const mk=f=>{const c=document.createElement('canvas');c.width=4;c.height=128;const x=c.getContext('2d');const im=x.createImageData(4,128);for(let j=0;j<128;j++){const a=f(1-j/127);for(let i=0;i<4;i++){const k=(j*4+i)*4;im.data[k]=im.data[k+1]=im.data[k+2]=255;im.data[k+3]=Math.round(255*a)}}x.putImageData(im,0,0);const t=new T.CanvasTexture(c);return t};
+ GRAD={sym:mk(v=>Math.exp(-Math.pow((v-.5)*5,2))),fall:mk(v=>Math.pow(v,2.2)*Math.exp(-(1-v)*1.5))};return GRAD}
+function addStrip3D(L){const si=V.si,m=mppS(si),[cx,cz]=V.c;const lt=X.typ(L.type);const rgb=rgbK(cctOf(lt));const mx=Math.max(...rgb);const col=new T.Color(rgb[0]/mx,rgb[1]/mx,rgb[2]/mx);const sel=L.id===V.selL;
+ const lmpm=(+lt.lmpm||(+lt.wpm||0)*90)*Math.max(1,+L.mult||1);const cp=new T.CurvePath();const segs=[];
+ for(const pc of X.pieces(L,si)){const pts=[];if(pc.k==='A'){const n=Math.max(3,Math.ceil(Math.abs(pc.dt)*8));for(let i=0;i<=n;i++){const t0=pc.t0+pc.dt*i/n;pts.push([pc.c[0]+pc.r*Math.cos(t0),pc.c[1]+pc.r*Math.sin(t0)])}}else pts.push(pc.a,pc.b);
+  for(let i=0;i<pts.length-1;i++){const m1=stripMount(L.cat,ceilAt(si,pts[i]),L),m2=stripMount(L.cat,ceilAt(si,pts[i+1]),L);const A=new T.Vector3(pts[i][0]*m-cx,m1.h,pts[i][1]*m-cz),B=new T.Vector3(pts[i+1][0]*m-cx,m2.h,pts[i+1][1]*m-cz);if(A.distanceTo(B)>1e-4){cp.add(new T.LineCurve3(A,B));segs.push([A,B,ceilAt(si,pts[i])])}}}
+ if(!cp.curves.length)return;const n=Math.max(8,cp.curves.length*4);const grp=new T.Group();V.scene.add(grp);V.lObj.set(L.id,grp);
+ const tube=new T.Mesh(new T.TubeGeometry(cp,n,sel?0.02:0.014,6,false),new T.MeshBasicMaterial({color:sel?0xff4f00:col}));grp.add(tube);
+ const halo=new T.Mesh(new T.TubeGeometry(cp,n,0.045,8,false),new T.MeshBasicMaterial({color:col,transparent:true,opacity:.28,blending:T.AdditiveBlending,depthWrite:false}));grp.add(halo);
+ const hit=new T.Mesh(new T.TubeGeometry(cp,n,0.09,6,false),new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));hit.userData.lid=L.id;grp.add(hit);V.lpick.push(hit);
+ if(V.cones&&lmpm>0){const G=grads();const op=Math.min(.55,Math.max(.12,lmpm/1600))*Math.min(1.4,V.expo);
+  for(const[A,B,ceil]of segs){const dx=B.x-A.x,dz=B.z-A.z;const Ls=Math.hypot(dx,dz);if(Ls<0.02)continue;const th=Math.atan2(-dz,dx);const mid=A.clone().add(B).multiplyScalar(.5);const h=mid.y;const cat=L.cat;
+   const mat=t=>new T.MeshBasicMaterial({map:t,color:col,transparent:true,opacity:op,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide});
+   if(cat==='Ceiling'||cat==='Low level'){const w=cat==='Ceiling'?1.1:0.8;const q=new T.Mesh(new T.PlaneGeometry(Ls,w),mat(G.sym));q.rotation.order='YXZ';q.rotation.y=th;q.rotation.x=-Math.PI/2;q.position.set(mid.x,cat==='Ceiling'?Math.min(ceil-0.005,h+0.07):0.006,mid.z);grp.add(q);
+    if(cat==='Low level'){const c2=new T.Mesh(new T.PlaneGeometry(Ls,Math.max(0.05,h)),mat(G.fall));c2.rotation.y=th;c2.position.set(mid.x,h/2,mid.z);grp.add(c2)}}
+   else{const hc=cat==='Wall / vertical'?1.2:Math.min(h,cat==='Cabinet'?h:1.6);const c2=new T.Mesh(new T.PlaneGeometry(Ls,hc),mat(cat==='Wall / vertical'?G.sym:G.fall));c2.rotation.y=th;c2.position.set(mid.x,cat==='Wall / vertical'?h:h-hc/2,mid.z);grp.add(c2);
+    const fl=new T.Mesh(new T.PlaneGeometry(Ls,0.9),mat(G.sym));fl.rotation.order='YXZ';fl.rotation.y=th;fl.rotation.x=-Math.PI/2;fl.position.set(mid.x,0.006,mid.z);fl.material.opacity=op*.6;grp.add(fl)}}}
+ if(sel&&X.CAN)L.pts.forEach((p,i)=>{const h=stripMount(L.cat,ceilAt(si,p),L).h;const s=new T.Mesh(new T.SphereGeometry(0.07,16,10),new T.MeshBasicMaterial({color:0xffffff}));s.position.set(p[0]*m-cx,h,p[1]*m-cz);s.userData={lid:L.id,vi:i};grp.add(s);V.hpick.push(s);
+  const r=new T.Mesh(new T.TorusGeometry(0.075,0.014,8,24),new T.MeshBasicMaterial({color:0xff4f00}));r.rotation.x=Math.PI/2;s.add(r)});
+ if(V.labels){const p=L.pts[0];const s=textSprite(L.ref,sel?'#ff8a4c':'#ffd8a8');s.position.set(p[0]*m-cx,stripMount(L.cat,ceilAt(si,p),L).h+0.16,p[1]*m-cz);grp.add(s)}}
 function addFx3D(f){const si=V.si,m=mppS(si),[cx,cz]=V.c;const t=ftype(f.type);if(!t)return;const h=mountH(f);const g=new T.Group();g.position.set(f.x*m-cx,h,f.y*m-cz);
  const rgb=rgbK(cctOf(t));const mx=Math.max(...rgb);const col=new T.Color(rgb[0]/mx,rgb[1]/mx,rgb[2]/mx);const sel=f.id===V.sel;
  const body=t.cat==='Wall light'?new T.Mesh(new T.BoxGeometry(0.12,0.22,0.06),new T.MeshBasicMaterial({color:sel?0xff4f00:col})):new T.Mesh(new T.CylinderGeometry(0.05,0.05,0.03,24),new T.MeshBasicMaterial({color:sel?0xff4f00:col}));g.add(body);
@@ -391,25 +411,36 @@ function addFx3D(f){const si=V.si,m=mppS(si),[cx,cz]=V.c;const t=ftype(f.type);i
    cone.position.y=-len/2;const holder=new T.Group();holder.add(cone);holder.quaternion.setFromUnitVectors(new T.Vector3(0,-1,0),dir);g.add(holder)}}
  if(V.labels){const s=textSprite(f.ref,sel?'#ff8a4c':'#fff');s.position.y=t.cat==='Wall light'?0.25:-0.14;g.add(s)}
  g.userData.fid=f.id;V.scene.add(g);V.fxObj.set(f.id,g)}
+window.__lx3d=()=>({V,T});
 function render3D(){if(V&&V.renderer&&V.scene)V.renderer.render(V.scene,V.cam)}
 function resize3D(){if(!V||!V.renderer)return;const r=$('#v3d').getBoundingClientRect();V.renderer.setSize(r.width,r.height,false);V.cam.aspect=r.width/Math.max(1,r.height);V.cam.updateProjectionMatrix();render3D()}
 function retex(){V.floorMesh.material.map.dispose();V.floorMesh.material.map=floorTex();V.floorMesh.material.needsUpdate=true;
- for(const w of V.walls){w.material.map.dispose();w.material.map=wallTex(w.userData.bake,V.mode,V.expo,w.userData.rho);w.material.needsUpdate=true}
- for(const c of V.ceils){const k=c.userData.rho/0.7;c.material.color.setRGB(...c.userData.cr.map(v=>V.mode==='fc'?0.85:Math.min(1,tone(v*k,V.expo)+.03)))}
+ for(const w of V.walls.concat(V.ceils)){w.material.map.dispose();w.material.map=wallTex(w.userData.bake,V.mode,V.expo,w.userData.rho);w.material.needsUpdate=true}
  V.scene.background=new T.Color(V.mode==='fc'?0x2a2c30:0x101114);render3D()}
 function rayAt(ev){const r=V.renderer.domElement.getBoundingClientRect();const v=new T.Vector2(((ev.clientX-r.left)/r.width)*2-1,-((ev.clientY-r.top)/r.height)*2+1);const rc=new T.Raycaster();rc.setFromCamera(v,V.cam);return rc}
 function bindDrag3D(){const ov=$('#v3d');
- ov.addEventListener('pointerdown',ev=>{if(!V||ev.target!==V.renderer.domElement)return;const rc=rayAt(ev);
+ ov.addEventListener('pointerdown',ev=>{if(!V||ev.target!==V.renderer.domElement||ev.button===2)return;const rc=rayAt(ev);const st=[ev.clientX,ev.clientY];
   if(V.add&&X.CAN){const p=new T.Vector3();if(rc.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),p)){const m=mppS(V.si);V.ctl.enabled=false;V.addPt=[(p.x+V.c[0])/m,(p.z+V.c[1])/m]}return}
-  const hit=rc.intersectObjects(V.pick,false)[0];if(!hit)return;const fid=hit.object.userData.fid;const f=S().fx.find(x=>x.id===fid);if(!f)return;V.ctl.enabled=false;
-  V.drag={f,plane:new T.Plane(new T.Vector3(0,1,0),-mountH(f)),moved:false,start:[ev.clientX,ev.clientY]};if(X.CAN)X.snapshot()},true);
- ov.addEventListener('pointermove',ev=>{if(!V||!V.drag||!X.CAN)return;if(Math.hypot(ev.clientX-V.drag.start[0],ev.clientY-V.drag.start[1])<4&&!V.drag.moved)return;const rc=rayAt(ev);const p=new T.Vector3();if(!rc.ray.intersectPlane(V.drag.plane,p))return;
-  const m=mppS(V.si),f=V.drag.f;f.x=(p.x+V.c[0])/m;f.y=(p.z+V.c[1])/m;V.drag.moved=true;const g=V.fxObj.get(f.id);if(g){g.position.x=p.x;g.position.z=p.z}render3D()},true);
+  let hit=rc.intersectObjects(V.pick,false)[0];
+  if(hit){const f=S().fx.find(x=>x.id===hit.object.userData.fid);if(!f)return;V.ctl.enabled=false;V.drag={k:'fx',f,plane:new T.Plane(new T.Vector3(0,1,0),-mountH(f)),moved:false,start:st};if(X.CAN)X.snapshot();return}
+  hit=rc.intersectObjects(V.hpick,false)[0];
+  if(hit&&X.CAN){const L=S().lines.find(x=>x.id===hit.object.userData.lid);if(!L)return;V.ctl.enabled=false;V.drag={k:'v',L,vi:hit.object.userData.vi,obj:hit.object,plane:new T.Plane(new T.Vector3(0,1,0),-hit.object.position.y),moved:false,start:st};X.snapshot();return}
+  hit=rc.intersectObjects(V.lpick,false)[0];
+  if(hit){const L=S().lines.find(x=>x.id===hit.object.userData.lid);if(!L)return;V.ctl.enabled=false;const pl=new T.Plane(new T.Vector3(0,1,0),-hit.point.y);V.drag={k:'line',L,plane:pl,p0:hit.point.clone(),pts0:L.pts.map(p=>p.slice()),moved:false,start:st};if(X.CAN)X.snapshot()}},true);
+ ov.addEventListener('pointermove',ev=>{const d=V&&V.drag;if(!d||!X.CAN)return;if(Math.hypot(ev.clientX-d.start[0],ev.clientY-d.start[1])<4&&!d.moved)return;const rc=rayAt(ev);const p=new T.Vector3();if(!rc.ray.intersectPlane(d.plane,p))return;
+  const m=mppS(V.si);d.moved=true;
+  if(d.k==='fx'){const f=d.f;f.x=(p.x+V.c[0])/m;f.y=(p.z+V.c[1])/m;const g=V.fxObj.get(f.id);if(g){g.position.x=p.x;g.position.z=p.z}}
+  else if(d.k==='v'){d.L.pts[d.vi]=[(p.x+V.c[0])/m,(p.z+V.c[1])/m];d.obj.position.x=p.x;d.obj.position.z=p.z}
+  else if(d.k==='line'){const ox=(p.x-d.p0.x)/m,oz=(p.z-d.p0.z)/m;d.L.pts=d.pts0.map(q=>[q[0]+ox,q[1]+oz]);const g=V.lObj.get(d.L.id);if(g)g.position.set(p.x-d.p0.x,0,p.z-d.p0.z)}
+  render3D()},true);
  const up=async ev=>{if(!V)return;V.ctl.enabled=true;
-  if(V.addPt){const p=V.addPt;V.addPt=null;V.add=false;const was=cur();if(was===V.si){placeFx(p);V.sel=S().fx[S().fx.length-1].id;selFx=V.sel;await build3D(false)}return}
-  const d=V.drag;V.drag=null;if(!d)return;if(d.moved){X.setDirty();X.draw();V.sel=d.f.id;selFx=d.f.id;await build3D(false);X.panel()}else{if(X.CAN)X.undoPop();V.sel=d.f.id;selFx=d.f.id;await build3D(false);X.draw();X.panel()}};
+  if(V.addPt){const p=V.addPt;V.addPt=null;V.add=false;const was=cur();if(was===V.si){placeFx(p);V.sel=S().fx[S().fx.length-1].id;V.selL=null;selFx=V.sel;await build3D(false)}return}
+  const d=V.drag;V.drag=null;if(!d)return;if(d.t)clearTimeout(d.t);
+  if(d.moved){X.setDirty();X.draw()}else if(X.CAN)X.undoPop();
+  if(d.k==='fx'){V.sel=d.f.id;V.selL=null;selFx=d.f.id}else{V.selL=d.L.id;V.sel=null;selFx=null}
+  await build3D(false);X.draw();X.panel()};
  ov.addEventListener('pointerup',up,true);ov.addEventListener('pointercancel',up,true)}
-function ctl3(){const si=V.si;const rooms=roomsOn(si);const L=sheetLux(si);const f=S().fx.find(x=>x.id===V.sel);const t=f&&ftype(f.type);const dis=X.CAN?'':' disabled';
+function ctl3(){const si=V.si;const Ls=V.selL&&S().lines.find(x=>x.id===V.selL);const rooms=roomsOn(si);const L=sheetLux(si);const f=S().fx.find(x=>x.id===V.sel);const t=f&&ftype(f.type);const dis=X.CAN?'':' disabled';
  const stats=(V.room?rooms.filter(r=>r.id===V.room):rooms).map(r=>{const st=L.rooms[r.id];return st?`<div class="stat"><b>${esc(r.name)}</b> ${fmt(st.avg,0)} lx avg · min ${fmt(st.min,0)} · max ${fmt(st.max,0)} · U0 ${fmt(st.u0,2)}${r.target?` · <span class="${st.avg>=r.target*.95?'ok':'bad'}">target ${esc(r.target)}</span>`:''}</div>`:''}).join('');
  $('#c3').classList.toggle('min',!!V.min);$('#c3').innerHTML=`<div class="hd"><h3>3D lighting view</h3><button id="c3min">${V.min?'Show panel':'Hide'}</button></div><div class="sub">${esc((X.META.sheets[si]||{}).label||'')} · ${fxOn(si).length} fixtures</div>
  ${rooms.length?`<div class="fld"><label for="c3r">Show</label><select id="c3r"><option value="">All rooms on this sheet</option>${rooms.map(r=>`<option value="${esc(r.id)}"${r.id===V.room?' selected':''}>${esc(r.name)}</option>`).join('')}</select></div>`:'<div class="note">No rooms drawn: showing the floor around your lights. Draw rooms to get walls, ceilings and reflected light.</div>'}
@@ -420,6 +451,10 @@ function ctl3(){const si=V.si;const rooms=roomsOn(si);const L=sheetLux(si);const
  ${f&&t?`<h3 style="margin-top:6px">${esc(f.ref)} · ${esc(t.code)}</h3><div class="sub">${esc(t.cat)} · ${fmt(+t.w||0,1)} W · ${fmt(+t.lm||0,0)} lm · ${esc(cctOf(t))} K · ${esc(t.beam)}°</div>
   <div class="fld"><label for="c3h_">Height m</label><input id="c3h_" type="number" step="0.05" min="0" value="${esc(f.h??'')}" placeholder="auto ${fmt(autoH(f),2)}"${dis}><label for="c3t">Tilt °</label><input id="c3t" type="number" step="5" min="0" max="90" value="${esc(f.tilt||0)}"${dis}><label for="c3o">Aim °</label><input id="c3o" type="number" step="15" value="${esc(f.rot||0)}"${dis}><label for="c3ty">Type</label><select id="c3ty"${dis}>${fxTypeOpts(f.type)}</select></div>
   <div class="row2">${X.CAN?'<button id="c3auto">Height to ceiling</button><button id="c3del">Delete</button>':''}<button id="c3ds">Deselect</button></div>`:''}
+ ${Ls?`<h3 style="margin-top:6px">${esc(Ls.ref)} · LED strip</h3><div class="sub">${esc(X.typ(Ls.type).code||'')} · ${fmt(X.lineLen(Ls),2)} m · ${esc(Ls.cat)} · ${fmt(stripMount(Ls.cat,ceilAt(si,Ls.pts[0]),Ls).h,2)} m high</div>
+  <div class="fld"><label for="c3lt">Model</label><select id="c3lt"${dis}>${S().types.map(t=>`<option value="${esc(t.id)}"${t.id===Ls.type?' selected':''}>${esc(t.code)} · ${esc(t.name||'')}</option>`).join('')}</select><label for="c3lc">Mounting</label><select id="c3lc"${dis}>${opts(X.CATS,Ls.cat)}</select>
+  <label for="c3lh">Height m</label><input id="c3lh" type="number" step="0.05" min="0" value="${esc(Ls.h3??'')}" placeholder="auto ${fmt(stripMount(Ls.cat,ceilAt(si,Ls.pts[0])).h,2)}"${dis}><label for="c3lm">Runs side by side</label><input id="c3lm" type="number" step="1" min="1" value="${esc(Ls.mult||1)}"${dis}></div>
+  ${X.CAN?'<div class="note">Drag the white points to reshape the strip, or drag the strip itself to move it.</div>':''}<div class="row2">${X.CAN?'<button id="c3ldel">Delete strip</button>':''}<button id="c3lds">Deselect</button></div>`:''}
  <div class="row2">${X.CAN?`<button id="c3add" class="${V.add?'on':''}">${V.add?'Tap the floor…':'Add light'}</button>`:''}<button id="c3img">Save image</button><button id="c3re">Recalculate</button></div>
  <div class="note">Rendered: each light in its own colour temperature and beam, with reflected light from the room finishes. Brightness follows the calculated lux; exposure only changes the display.</div>`;
  const q=s=>$('#c3 '+s);
@@ -433,6 +468,9 @@ function ctl3(){const si=V.si;const rooms=roomsOn(si);const L=sheetLux(si);const
  const upd=async fn=>{X.change(fn);await build3D(false)};
  if(f&&X.CAN){q('#c3h_').onchange=e=>upd(()=>{f.h=e.target.value===''?null:+e.target.value});q('#c3t').onchange=e=>upd(()=>{f.tilt=+e.target.value||0});q('#c3o').onchange=e=>upd(()=>{f.rot=+e.target.value||0});q('#c3ty').onchange=e=>upd(()=>{f.type=e.target.value});
   q('#c3auto').onclick=()=>upd(()=>{f.h=null});q('#c3del').onclick=()=>{V.sel=null;selFx=null;upd(()=>{S().fx=S().fx.filter(x=>x.id!==f.id)})}}
+ if(Ls&&X.CAN){q('#c3lt').onchange=e=>upd(()=>{Ls.type=e.target.value});q('#c3lc').onchange=e=>upd(()=>{Ls.cat=e.target.value});q('#c3lh').onchange=e=>upd(()=>{Ls.h3=e.target.value===''?null:+e.target.value});q('#c3lm').onchange=e=>upd(()=>{Ls.mult=Math.max(1,+e.target.value||1)});
+  q('#c3ldel').onclick=()=>{const id=Ls.id;V.selL=null;upd(()=>{S().lines=S().lines.filter(x=>x.id!==id)})}}
+ if(q('#c3lds'))q('#c3lds').onclick=async()=>{V.selL=null;await build3D(false)};
  if(q('#c3ds'))q('#c3ds').onclick=async()=>{V.sel=null;await build3D(false)};
  if(q('#c3add'))q('#c3add').onclick=()=>{if(!S().fxTypes.length)return;if(!lastFx)lastFx=S().fxTypes[0].id;V.add=!V.add;ctl3();if(V.add)X.toast('Tap the floor in 3D to add '+ftype(lastFx).code)};
  q('#c3img').onclick=()=>{render3D();V.renderer.domElement.toBlob(b=>X.saveFile((X.PROJ.name||'Lighting')+' 3D.png',b),'image/png')};
