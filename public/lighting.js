@@ -324,7 +324,7 @@ async function loadThree(){if(T)return T;const m=await import('/vendor/three/thr
 async function open3D(roomId){ensure();const si=cur();if(!X.META.sheets[si]||!X.page){X.toast('Open a drawing first.');return}
  if(V)close3D(true);const ov=$('#v3d');ov.hidden=false;
  ov.innerHTML=`<div class="ctl" id="c3"><h3>3D lighting view</h3><div class="sub" id="c3s">Loading the 3D engine…</div></div><button class="x" id="c3x">Close 3D</button><div class="hint3" id="c3h">Drag to orbit · right-drag or two fingers to pan · scroll or pinch to zoom · drag a light to move it</div>`;
- if(!ov.dataset.bound){['pointerdown','pointermove','pointerup','wheel','dblclick','contextmenu','click','keydown'].forEach(e=>ov.addEventListener(e,ev=>ev.stopPropagation()));ov.dataset.bound=1}
+ if(!ov.dataset.bound){['pointerdown','wheel','dblclick','contextmenu','click'].forEach(e=>ov.addEventListener(e,ev=>ev.stopPropagation()));ov.dataset.bound=1}
  $('#c3x').onclick=()=>close3D();
  try{await loadThree()}catch(e){$('#c3s').textContent='Could not load the 3D engine: '+(e.message||e);return}
  const rid=roomId||(selRoom&&S().rooms.some(r=>r.id===selRoom&&r.sheet===si)?selRoom:'');
@@ -527,7 +527,7 @@ function openEl(){ensure();const ov=$('#vel');ov.hidden=false;const EL=elec();
  ${decks.length>1?`<div class="fld"><label for="elDk">Board</label><select id="elDk"><option value="">All boards</option>${decks.map(d=>`<option>${esc(d)}</option>`).join('')}</select></div>`:''}<div class="row2"><button id="elW1">Fit width</button><button id="elFit">Whole page</button></div><div class="row2"><button id="elPdf2">PDF</button><button id="elSvg2">SVG</button></div><div class="note">Drag to pan, scroll or pinch to zoom.</div></div><button class="x" id="elX">Close</button>`;
  bindOv(ov);$('#elX').onclick=()=>{ov.hidden=true;ov.innerHTML=''};if($('#elDk'))$('#elDk').onchange=e=>{pick=e.target.value;show()};
  $('#elPdf2').onclick=()=>{paneEl();$('#elPdf').click()};$('#elSvg2').onclick=()=>{paneEl();$('#elSvg').click()};show()}
-function bindOv(ov){if(ov.dataset.bound)return;['pointerdown','pointermove','pointerup','wheel','dblclick','contextmenu','click'].forEach(e=>ov.addEventListener(e,ev=>ev.stopPropagation()));ov.dataset.bound=1}
+function bindOv(ov){if(ov.dataset.bound)return;['pointerdown','wheel','dblclick','contextmenu','click'].forEach(e=>ov.addEventListener(e,ev=>ev.stopPropagation()));ov.dataset.bound=1}
 
 /* ---------- totals & export ---------- */
 const locOK=(t,XO)=>!XO||XO.loc==='All'||!t||t.area===XO.loc;

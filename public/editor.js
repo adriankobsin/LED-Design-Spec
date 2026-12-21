@@ -139,7 +139,7 @@ function snap(w,ev,from){let p=w;hover=null;
 /* ---------- pointer handling ---------- */
 const ptrs=new Map();let drag=null,pinch=null,lastTap=0;
 function local(ev){const r=stage.getBoundingClientRect();return[ev.clientX-r.left,ev.clientY-r.top]}
-stage.addEventListener('pointerdown',ev=>{stage.setPointerCapture(ev.pointerId);ptrs.set(ev.pointerId,local(ev));
+stage.addEventListener('pointerdown',ev=>{if(ev.target.closest&&ev.target.closest('.ovl'))return;stage.setPointerCapture(ev.pointerId);ptrs.set(ev.pointerId,local(ev));
  if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch={d:len(sub(a,b)),z:view.z,c:S2W(mul(add(a,b),.5))};drag=null;return}
  const s=local(ev),w=S2W(s);const t=ev.target;
  if(HK.down){const r=HK.down(ev,w,s,t,tool);if(r){drag=r;return}}
@@ -147,7 +147,7 @@ stage.addEventListener('pointerdown',ev=>{stage.setPointerCapture(ev.pointerId);
  if(tool==='sel'&&t.dataset&&t.dataset.v!==undefined){selV=+t.dataset.v;snapshot();drag={k:'v',moved:false};draw();panel();return}
  if(tool==='sel'&&t.dataset&&t.dataset.m!==undefined){snapshot();drag={k:'m',i:+t.dataset.m,moved:false};return}
  drag={k:'pan',s,v:{...view},moved:false,btn:ev.button}});
-stage.addEventListener('pointermove',ev=>{const s=local(ev);if(ptrs.has(ev.pointerId))ptrs.set(ev.pointerId,s);
+stage.addEventListener('pointermove',ev=>{if(ev.target.closest&&ev.target.closest('.ovl'))return;const s=local(ev);if(ptrs.has(ev.pointerId))ptrs.set(ev.pointerId,s);
  if(pinch&&ptrs.size===2){const [a,b]=[...ptrs.values()];const z=Math.max(0.05,Math.min(60,pinch.z*len(sub(a,b))/pinch.d));const m=mul(add(a,b),.5);view={z,x:pinch.c[0]-m[0]/z,y:pinch.c[1]-m[1]/z};queue();draw();return}
  const w=S2W(s);
  if(drag&&drag.k==='pan'&&ptrs.size){const d=sub(s,drag.s);if(len(d)>4)drag.moved=true;if(drag.moved){view={...drag.v,x:drag.v.x-d[0]/view.z,y:drag.v.y-d[1]/view.z};queue()}}
@@ -160,7 +160,7 @@ stage.addEventListener('pointermove',ev=>{const s=local(ev);if(ptrs.has(ev.point
  else if(tool==='draw'||tool==='cal'){cur=snap(w,ev,calPts&&calPts[0])}else{cur=w;hover=null}
  draw()});
 function dirtyLive(){touch();draw()}
-stage.addEventListener('pointerup',ev=>{ptrs.delete(ev.pointerId);if(pinch){if(ptrs.size<2)pinch=null;return}
+stage.addEventListener('pointerup',ev=>{if(ev.target.closest&&ev.target.closest('.ovl'))return;ptrs.delete(ev.pointerId);if(pinch){if(ptrs.size<2)pinch=null;return}
  const d=drag;drag=null;if(!d)return;
  if(d.k==='ext'){if(!d.moved)undo.pop();if(d.up)d.up(d.moved);panel();draw();return}
  if(d.k==='v'||d.k==='m'||d.k==='eq'){if(!d.moved)undo.pop();panel();draw();return}
