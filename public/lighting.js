@@ -282,9 +282,9 @@ function paneFx(){ensure();const el=$('#p-fx');const si=cur();const f=S().fx.fin
   if($('#flGo'))$('#flGo').onclick=()=>fillRoom(r,$('#flT').value,+$('#flL').value||200,$('#flRep').checked);
   $('#rm3d').onclick=()=>open3D(r.id);if($('#rmDel'))$('#rmDel').onclick=()=>X.change(()=>{S().rooms=S().rooms.filter(x=>x.id!==r.id);selRoom=null});$('#rmDone').onclick=()=>{selRoom=null;X.draw();X.panel()};return}
  const fl=fxOn(si),rl=roomsOn(si);
- el.innerHTML=`<h2 style="margin-top:0">Next fixture</h2><p class="note">Press <b>Fixture</b> (D) and tap the plan. With <b>Select</b> (V), tap a fixture to edit it or drag it to move it.</p>
+ el.innerHTML=`<h2 style="margin-top:0">Next fixture</h2><p class="note">Choose <b>Lights &amp; rooms › Place a light fixture</b> (D) and tap the plan. With <b>Select</b> (V), tap a fixture to edit it or drag it to move it.</p>
  <div class="fld"><label for="nxT">Fixture type</label><select id="nxT"${dis}>${fxTypeOpts(lastFx||(S().fxTypes[0]||{}).id)}</select><label for="nxC">Ceiling here m</label><input id="nxC" type="number" step="0.05" min="1" value="${esc(S().ceil[si]||2.4)}"${dis}></div>
- <p class="note">Ceiling here: the default ceiling height on this sheet, used where no room is drawn. Draw rooms with <b>Room</b> (R) to give each space its own ceiling height, finishes and lux target.</p>
+ <p class="note">Ceiling here: the default ceiling height on this sheet, used where no room is drawn. Draw rooms with <b>Lights &amp; rooms › Draw a room</b> (R) to give each space its own ceiling height, finishes and lux target.</p>
  <div class="row2">${X.CAN?'<button id="nxPlace" class="pri">Place fixtures</button><button id="nxRoom">Draw a room</button>':''}</div>
  <h2>Rooms on this sheet (${rl.length})</h2>${rl.length?`<table><thead><tr><th>Room</th><th class="n">Ceiling</th><th class="n">m²</th><th class="n">Avg lx</th><th class="n">Target</th></tr></thead><tbody>${rl.map(r=>{const st=sheetLux(si).rooms[r.id];return`<tr class="pick" data-rm="${esc(r.id)}"><td>${esc(r.name)}</td><td class="n">${fmt(+r.ceil||2.4,2)}</td><td class="n">${st?fmt(st.A,1):''}</td><td class="n${st&&r.target?(st.avg>=r.target*.95?' ok':' bad'):''}">${st?fmt(st.avg,0):''}</td><td class="n">${esc(r.target||'')}</td></tr>`}).join('')}</tbody></table>`:'<div class="empty">No rooms yet.</div>'}
  <h2>Fixtures on this sheet (${fl.length})</h2>${fl.length?`<div class="scroll"><table><thead><tr><th></th><th>Ref</th><th>Type</th><th>Room</th><th class="n">Height m</th></tr></thead><tbody>${fl.slice().sort((a,b)=>a.ref.localeCompare(b.ref,undefined,{numeric:true})).map(f=>{const t=ftype(f.type)||{};const rm=roomAt(si,[f.x,f.y]);return`<tr class="pick" data-fid="${esc(f.id)}"><td><span class="sw" style="background:${esc(t.color||'#888')}"></span></td><td>${esc(f.ref)}</td><td>${esc(t.code||'?')}</td><td>${esc(rm?rm.name:'')}</td><td class="n">${fmt(mountH(f),2)}${f.h==null?' <span class="sub">auto</span>':''}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No fixtures on this sheet yet.</div>'}`;
@@ -590,5 +590,14 @@ HK.pdfTables=({newP,row,B,F,XO})=>{ensure();
  if(XO.rooms&&S().rooms.length){newP('Rooms and lux (maintained, maintenance factor '+fmt(+S().lux.mf||.8,2)+')');const xs=[36,170,250,300,350,400,450,500,550,600,650,700];row(['Room','Deck','m2','Ceiling','Target','Avg lx','Min','Max','U0','Fixtures','W/m2','Result'],xs,B);
   for(const r of roomRows())row([r.Room,r.Deck,fmt(r['Area (m²)'],1),fmt(r['Ceiling (m)'],2),String(r['Target (lx)']||''),String(r['Average (lx)']),String(r['Min (lx)']),String(r['Max (lx)']),fmt(r['Uniformity U0'],2),String(r.Fixtures),fmt(r['W/m²'],1),r.Result],xs)}};
 HK.pdfEnd=async(doc,o)=>{if(!o.XO.el)return;X.msg('Building PDF… electrical schematic');await elecToPdf(doc,o.F,o.B)};
+/* grouped toolbar menus */
+(function menus(){const all=[...document.querySelectorAll('.mn')];const close=()=>all.forEach(m=>{m.querySelector('.mnp').hidden=true;m.querySelector('.mnb').setAttribute('aria-expanded','false')});
+ for(const m of all){const b=m.querySelector('.mnb'),p=m.querySelector('.mnp');
+  b.addEventListener('click',e=>{e.stopPropagation();const open=p.hidden;close();if(!open)return;p.hidden=false;b.setAttribute('aria-expanded','true');const r=b.getBoundingClientRect();const w=p.offsetWidth;p.style.top=(r.bottom+6)+'px';p.style.left=Math.max(8,Math.min(r.left,window.innerWidth-w-8))+'px'});
+  p.addEventListener('click',()=>setTimeout(close,0));
+  const sync=()=>b.classList.toggle('on',[...p.querySelectorAll('button')].some(x=>x.classList.contains('on')&&x.id!=='tOrtho'&&x.id!=='tRef'));
+  new MutationObserver(sync).observe(p,{subtree:true,attributes:true,attributeFilter:['class']});sync()}
+ document.addEventListener('click',e=>{if(!e.target.closest('.mn'))close()});window.addEventListener('resize',close);document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+ const tb=document.querySelector('.grp[role=toolbar]');if(tb)tb.addEventListener('scroll',close)})();
 X.toolsUI();
 };
