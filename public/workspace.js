@@ -38,6 +38,7 @@ function rail(){const r=$('#rail');if(!r)return;const c=cnt();
  r.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>go(b.dataset.step))}
 
 function head(){const s=BY[step],i=STEPS.indexOf(s);const h=$('#wsHead');if(!h)return;const cur=$('#tabSel').value;
+ if(cur==='msel'){h.innerHTML=`<div class="st">Step ${i+1} of ${STEPS.length} · ${s.label}</div><h2>Selection</h2><p class="hint">Edit everything you selected at once. Esc or Done goes back.</p><div class="sub2"><button class="on">Selected items</button><button id="wsDone">Done</button></div>`;$('#wsDone').onclick=()=>{window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));openPane(sub[step]||s.panes[0][0])};foot();return}
  if(cur==='help'){h.innerHTML=`<div class="st">Help</div><h2>How this works</h2><p class="hint">Seven steps from drawings to export. Pick any step on the left to go back to work.</p><div class="nosub"></div>`;foot();return}
  h.innerHTML=`<div class="st">Step ${i+1} of ${STEPS.length}</div><h2>${s.title}</h2><p class="hint">${s.hint}</p>`+(s.panes.length>1?`<div class="sub2" role="tablist">${s.panes.map(([p,l])=>`<button role="tab" data-p="${p}" aria-selected="${p===cur}" class="${p===cur?'on':''}">${l}</button>`).join('')}</div>`:'<div class="nosub"></div>');
  h.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{sub[step]=b.dataset.p;openPane(b.dataset.p)});foot()}
@@ -70,7 +71,7 @@ function go(id,opts={}){if(!BY[id])return;const prev=step;if(prev!==id)closeOver
  rail();tools();head();cue();const u=new URL(location.href);if(u.searchParams.get('step')!==id){u.searchParams.set('step',id);history.replaceState(null,'',u)}}
 
 /* follow tab switches made by the editor itself (selecting a line, a fixture, a room...) */
-document.addEventListener('lt:tab',e=>{if(silent)return;const t=e.detail;if(t==='help'){head();return}
+document.addEventListener('lt:tab',e=>{if(silent)return;const t=e.detail;if(t==='help'||t==='msel'){head();return}
  let to=step;if(t==='line'||t==='lines')to='strips';else if(t==='types')to=step==='fx'?'fx':'strips';else{const f=STEPS.find(s=>s.panes.some(([p])=>p===t));if(f)to=f.id}
  if(BY[to].panes.some(([p])=>p===t))sub[to]=t;if(to!==step){closeOverlays(to);step=to;try{localStorage.setItem(LS,to)}catch(e){}rail();tools()}head()});
 

@@ -39,14 +39,14 @@
   <div class="luxleg" id="luxLeg" hidden></div>
   <div class="ovl" id="v3d" hidden></div>
   <div class="ovl" id="vel" hidden></div>
-  <div class="layers" id="layers"><button data-s="strips fx lux power" data-px="tSch" title="Drivers, PSUs, feed cables and DALI bus">⚡ Drivers</button><button data-s="strips" data-px="tRef" title="Reference runs from the imported schedule">☰ Schedule runs</button><button data-s="dw strips fx lux power" data-px="tFit" title="Fit the drawing to the screen (F)">⤢ Fit</button></div>
+  <div class="layers" id="layers"><button id="lyrBox" data-s="strips fx power" title="Drag a box to select several lines and fixtures (or hold Shift and drag)">⬚ Select area</button><button data-s="strips fx lux power" data-px="tSch" title="Drivers, PSUs, feed cables and DALI bus">⚡ Drivers</button><button data-s="strips" data-px="tRef" title="Reference runs from the imported schedule">☰ Schedule runs</button><button data-s="dw strips fx lux power" data-px="tFit" title="Fit the drawing to the screen (F)">⤢ Fit</button></div>
   <div class="hud"><span id="hScale"></span><span id="hZoom"></span><span id="hCur"></span></div>
 </div>
 
 <aside class="side">
   <div class="wshead" id="wsHead"></div>
   <div class="tabs vh"><label for="tabSel">Section</label><select id="tabSel" aria-label="Section">
-    <option value="line">Line details</option><option value="dw">Drawings &amp; scale</option><option value="lines">All lines</option><option value="types">Light types &amp; datasheets</option><option value="fx">Fixtures &amp; rooms</option><option value="lux">Lux &amp; 3D</option><option value="cir">Circuits</option><option value="power">Power &amp; DALI</option><option value="el">Electrical schematic</option><option value="sum">Totals &amp; export</option><option value="help">How to</option></select></div>
+    <option value="line">Line details</option><option value="dw">Drawings &amp; scale</option><option value="lines">All lines</option><option value="types">Light types &amp; datasheets</option><option value="fx">Fixtures &amp; rooms</option><option value="lux">Lux &amp; 3D</option><option value="cir">Circuits</option><option value="power">Power &amp; DALI</option><option value="el">Electrical schematic</option><option value="sum">Totals &amp; export</option><option value="msel">Selection</option><option value="help">How to</option></select></div>
   <div class="panes">
   <div class="pane" id="p-line"></div>
   <div class="pane" id="p-dw" hidden></div>
@@ -58,6 +58,7 @@
   <div class="pane" id="p-power" hidden></div>
   <div class="pane" id="p-el" hidden></div>
   <div class="pane" id="p-sum" hidden></div>
+  <div class="pane" id="p-msel" hidden></div>
   <div class="pane" id="p-help" hidden>
     <p class="note">The project is built in seven steps, left to right on the step bar. Each step shows only its own tools at the top and its own settings here. You can go back to any step at any time; everything updates automatically.</p>
     <h2>1 · Drawings</h2>
@@ -75,6 +76,8 @@
     <p class="note">One A3 single-line sheet per area with legend and title block: board, breakers, cables, drivers, DALI modules and loops. Set panels, modules, breakers and cable types here. Download one sheet or all as PDF.</p>
     <h2>7 · Export</h2>
     <p class="note">Choose what goes into Excel or PDF: schedules, BOM, marked-up drawings with drivers and fixtures, lux results and schematics.</p>
+    <h2>Selecting several items</h2>
+    <p class="note">Hold <b>Shift</b> and drag a box on the drawing, or press <b>⬚ Select area</b> at the bottom right and drag. Shift-click adds or removes single items. The right panel then edits them together: deck, room, lighting panel, circuit, LED type and category, fixture type and height, or delete them. Esc clears the selection.</p>
     <h2>Saving and sharing</h2>
     <p class="note">Save stores the project for everyone it is shared with (Ctrl+S). Until you save, changes are kept in this browser only. Share adds people by email as viewers or editors. Alt+1 to Alt+7 jumps between steps.</p>
   </div>
