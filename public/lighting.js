@@ -330,7 +330,7 @@ async function open3D(roomId){ensure();const si=cur();if(!X.META.sheets[si]||!X.
  $('#c3x').onclick=()=>close3D();
  try{await loadThree()}catch(e){$('#c3s').textContent='Could not load the 3D engine: '+(e.message||e);return}
  const rid=roomId||(selRoom&&S().rooms.some(r=>r.id===selRoom&&r.sheet===si)?selRoom:'');
- V={si,room:rid,mode:'render',expo:1,cones:true,walls:true,labels:true,sel:selFx,selL:null,add:false,min:window.innerWidth<820};await build3D(true)}
+ V={si,room:rid,mode:'render',expo:1,ev:0,cones:true,walls:true,labels:true,sel:selFx,selL:null,add:false,min:window.innerWidth<820};await build3D(true)}
 function close3D(keep){if(V){if(V.ro)V.ro.disconnect();if(V.renderer){V.renderer.dispose();if(V.renderer.forceContextLoss)V.renderer.forceContextLoss()}}V=null;if(keep)return;$('#v3d').hidden=true;$('#v3d').innerHTML='';X.draw();X.panel()}
 function region3D(){const si=V.si,m=mppS(si);let rooms=roomsOn(si);if(V.room)rooms=rooms.filter(r=>r.id===V.room);const pts=[];for(const r of rooms)pts.push(...r.pts);let pad=0.6/m;
  if(!pts.length){for(const f of fxOn(si))pts.push([f.x,f.y]);for(const L of S().lines)if(L.sheet===si)pts.push(...L.pts);pad=1.5/m}
@@ -338,13 +338,18 @@ function region3D(){const si=V.si,m=mppS(si);let rooms=roomsOn(si);if(V.room)roo
  return{x0:Math.max(0,x0-pad),y0:Math.max(0,y0-pad),x1:Math.min(sh.w,x1+pad),y1:Math.min(sh.h,y1+pad),rooms}}
 async function renderBase(R){const pg=X.page;const w=R.x1-R.x0,h=R.y1-R.y0;const k=Math.min(4,2600/Math.max(w,h));const c=document.createElement('canvas');c.width=Math.max(2,Math.round(w*k));c.height=Math.max(2,Math.round(h*k));const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
  if(pg){try{await pg.render({canvasContext:ctx,viewport:pg.getViewport({scale:k}),transform:[1,0,0,1,-R.x0*k,-R.y0*k],background:'#fff'}).promise}catch(e){}}return c}
-const tone=(v,e)=>1-Math.exp(-v*e/250);
+/* physically based display: luminance = reflectance x lux / pi, fixed camera exposure
+   (300 lx on a 50% surface = mid grey), ACES filmic curve, then sRGB gamma */
+const evK=()=>0.18/(0.5*300/Math.PI)*Math.pow(2,(V&&V.ev)||0);
+const aces=x=>Math.max(0,Math.min(1,x*(2.51*x+0.03)/(x*(2.43*x+0.59)+0.14)));
+const disp=(E,rho)=>Math.pow(aces(Math.max(0,E)*rho/Math.PI*evK()),1/2.2);
+const glowK=()=>Math.min(1.6,Math.max(0.15,Math.pow(2,(V&&V.ev)||0)*0.8));
 function wallTex(b,mode,expo,rho){const c=document.createElement('canvas');c.width=b.nu;c.height=b.nv;const ctx=c.getContext('2d');const im=ctx.createImageData(b.nu,b.nv);const k=(rho||.5)/0.7;
- for(let i=0;i<b.nu*b.nv;i++){let r,g,bb;if(mode==='fc'){[r,g,bb]=fc(b.E[i])}else{r=255*Math.min(1,tone(b.RGB[i*3]*k,expo)+.03);g=255*Math.min(1,tone(b.RGB[i*3+1]*k,expo)+.03);bb=255*Math.min(1,tone(b.RGB[i*3+2]*k,expo)+.03)}im.data[i*4]=r;im.data[i*4+1]=g;im.data[i*4+2]=bb;im.data[i*4+3]=255}
+ for(let i=0;i<b.nu*b.nv;i++){let r,g,bb;if(mode==='fc'){[r,g,bb]=fc(b.E[i])}else{const rh=rho||.5;r=255*disp(b.RGB[i*3]+2,rh);g=255*disp(b.RGB[i*3+1]+2,rh);bb=255*disp(b.RGB[i*3+2]+2,rh)}im.data[i*4]=r;im.data[i*4+1]=g;im.data[i*4+2]=bb;im.data[i*4+3]=255}
  ctx.putImageData(im,0,0);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t}
 function floorTex(){const F=V.floor,base=V.base.cv;const c=document.createElement('canvas');c.width=base.width;c.height=base.height;const ctx=c.getContext('2d');
  const lc=document.createElement('canvas');lc.width=F.gx;lc.height=F.gy;const lx=lc.getContext('2d');const im=lx.createImageData(F.gx,F.gy);
- for(let i=0;i<F.gx*F.gy;i++){let r,g,b;if(V.mode==='fc'){[r,g,b]=fc(F.E[i])}else{r=255*Math.min(1,tone(F.RGB[i*3],V.expo)+.035);g=255*Math.min(1,tone(F.RGB[i*3+1],V.expo)+.035);b=255*Math.min(1,tone(F.RGB[i*3+2],V.expo)+.035)}im.data[i*4]=r;im.data[i*4+1]=g;im.data[i*4+2]=b;im.data[i*4+3]=255}
+ for(let i=0;i<F.gx*F.gy;i++){let r,g,b;if(V.mode==='fc'){[r,g,b]=fc(F.E[i])}else{r=255*disp(F.RGB[i*3]+2,.6);g=255*disp(F.RGB[i*3+1]+2,.6);b=255*disp(F.RGB[i*3+2]+2,.6)}im.data[i*4]=r;im.data[i*4+1]=g;im.data[i*4+2]=b;im.data[i*4+3]=255}
  lx.putImageData(im,0,0);
  if(V.mode==='fc'){ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.globalAlpha=.85;ctx.imageSmoothingEnabled=true;ctx.drawImage(lc,0,0,c.width,c.height);ctx.globalAlpha=.45;ctx.globalCompositeOperation='multiply';ctx.drawImage(base,0,0)}
  else{ctx.drawImage(base,0,0);ctx.globalCompositeOperation='multiply';ctx.imageSmoothingEnabled=true;ctx.drawImage(lc,0,0,c.width,c.height)}
@@ -357,7 +362,7 @@ async function build3D(first){const si=V.si,m=mppS(si);const R=region3D();V.R=R;
   const D=Math.max(wm,hm,3);cam.position.set(0,D*1.05,D*0.95);ctl.target.set(0,0,0);ctl.update();V.ro=new ResizeObserver(()=>resize3D());V.ro.observe(ov);bindDrag3D();resize3D()}
  {const st=$('#c3s');if(st)st.textContent='Calculating light…';else{const h=$('#c3h');if(h)h.textContent='Calculating light…'}}await new Promise(r=>setTimeout(r,30));
  if(V.scene)V.scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}});
- const scene=new T.Scene();V.scene=scene;const srcs=sources(si);const rooms=roomsOn(si);const inds=new Map(rooms.map(r=>[r.id,indirect(r,srcs)]));const mf=+S().lux.mf||.8;const o=[0,0,0,0];
+ const scene=new T.Scene();V.scene=scene;V.k0=glowK();const srcs=sources(si);const rooms=roomsOn(si);const inds=new Map(rooms.map(r=>[r.id,indirect(r,srcs)]));const mf=+S().lux.mf||.8;const o=[0,0,0,0];
  const bk=JSON.stringify([si,R.x0,R.y0,R.x1,R.y1]);if(!V.base||V.base.key!==bk)V.base={key:bk,cv:await renderBase(R)};
  const cell=Math.max(0.03,Math.sqrt(wm*hm/70000));const gx=Math.max(2,Math.round(wm/cell)),gy=Math.max(2,Math.round(hm/cell));const FE=new Float32Array(gx*gy),FR=new Float32Array(gx*gy*3);
  for(let j=0;j<gy;j++)for(let i=0;i<gx;i++){const px=R.x0*m+(i+.5)*wm/gx,py=R.y0*m+(j+.5)*hm/gy;evalPt(px,py,0,0,0,1,srcs,o);const rr=rooms.find(r=>inPoly([px/m,py/m],r.pts));const ind=rr?inds.get(rr.id):null;const ie=ind?ind.E:0;const k=j*gx+i;
@@ -390,9 +395,9 @@ function addStrip3D(L){const si=V.si,m=mppS(si),[cx,cz]=V.c;const lt=X.typ(L.typ
   for(let i=0;i<pts.length-1;i++){const m1=stripMount(L.cat,ceilAt(si,pts[i]),L),m2=stripMount(L.cat,ceilAt(si,pts[i+1]),L);const A=new T.Vector3(pts[i][0]*m-cx,m1.h,pts[i][1]*m-cz),B=new T.Vector3(pts[i+1][0]*m-cx,m2.h,pts[i+1][1]*m-cz);if(A.distanceTo(B)>1e-4){cp.add(new T.LineCurve3(A,B));segs.push([A,B,ceilAt(si,pts[i])])}}}
  if(!cp.curves.length)return;const n=Math.max(8,cp.curves.length*4);const grp=new T.Group();V.scene.add(grp);V.lObj.set(L.id,grp);
  const tube=new T.Mesh(new T.TubeGeometry(cp,n,sel?0.02:0.014,6,false),new T.MeshBasicMaterial({color:sel?0xff4f00:col}));grp.add(tube);
- const halo=new T.Mesh(new T.TubeGeometry(cp,n,0.045,8,false),new T.MeshBasicMaterial({color:col,transparent:true,opacity:.28,blending:T.AdditiveBlending,depthWrite:false}));grp.add(halo);
+ const halo=new T.Mesh(new T.TubeGeometry(cp,n,0.045,8,false),new T.MeshBasicMaterial({color:col,transparent:true,opacity:Math.min(.22,.05+lmpm/4000)*glowK(),blending:T.AdditiveBlending,depthWrite:false}));grp.add(halo);
  const hit=new T.Mesh(new T.TubeGeometry(cp,n,0.09,6,false),new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));hit.userData.lid=L.id;grp.add(hit);V.lpick.push(hit);
- if(V.cones&&lmpm>0){const G=grads();const op=Math.min(.55,Math.max(.12,lmpm/1600))*Math.min(1.4,V.expo);
+ if(V.cones&&lmpm>0){const G=grads();const op=Math.min(.32,Math.max(.05,lmpm/3200))*glowK();
   for(const[A,B,ceil]of segs){const dx=B.x-A.x,dz=B.z-A.z;const Ls=Math.hypot(dx,dz);if(Ls<0.02)continue;const th=Math.atan2(-dz,dx);const mid=A.clone().add(B).multiplyScalar(.5);const h=mid.y;const cat=L.cat;
    const mat=t=>new T.MeshBasicMaterial({map:t,color:col,transparent:true,opacity:op,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide});
    if(cat==='Ceiling'||cat==='Low level'){const w=cat==='Ceiling'?1.1:0.8;const q=new T.Mesh(new T.PlaneGeometry(Ls,w),mat(G.sym));q.rotation.order='YXZ';q.rotation.y=th;q.rotation.x=-Math.PI/2;q.position.set(mid.x,cat==='Ceiling'?Math.min(ceil-0.005,h+0.07):0.006,mid.z);grp.add(q);
@@ -409,14 +414,14 @@ function addFx3D(f){const si=V.si,m=mppS(si),[cx,cz]=V.c;const t=ftype(f.type);i
  if(sel){const ring=new T.Mesh(new T.TorusGeometry(0.13,0.012,8,32),new T.MeshBasicMaterial({color:0xff4f00}));ring.rotation.x=Math.PI/2;g.add(ring)}
  if(V.cones){const lobes=t.cat==='Wall light'?[[0,0,1],[0,0,-1]]:[aimOf(f,t)];const beam=Math.min(120,Math.max(6,+t.beam||60));const ceil=ceilAt(si,[f.x,f.y]);
   for(const a of lobes){const dir=new T.Vector3(a[0],a[2],a[1]).normalize();const len=Math.min(8,a[2]<-0.05?h/(-a[2]):(a[2]>0.05?Math.max(0.2,(ceil-h)/a[2]):3));const rad=len*Math.tan(beam/2*RAD);
-   const cone=new T.Mesh(new T.ConeGeometry(rad,len,36,1,true),new T.MeshBasicMaterial({color:col,transparent:true,opacity:Math.min(.16,.035+(+t.lm||500)/12000),blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}));
+   const cone=new T.Mesh(new T.ConeGeometry(rad,len,36,1,true),new T.MeshBasicMaterial({color:col,transparent:true,opacity:Math.min(.09,.015+(+t.lm||500)/16000)*glowK(),blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}));
    cone.position.y=-len/2;const holder=new T.Group();holder.add(cone);holder.quaternion.setFromUnitVectors(new T.Vector3(0,-1,0),dir);g.add(holder)}}
  if(V.labels){const s=textSprite(f.ref,sel?'#ff8a4c':'#fff');s.position.y=t.cat==='Wall light'?0.25:-0.14;g.add(s)}
  g.userData.fid=f.id;V.scene.add(g);V.fxObj.set(f.id,g)}
 window.__lx3d=()=>({V,T,X});
 function render3D(){if(V&&V.renderer&&V.scene)V.renderer.render(V.scene,V.cam)}
 function resize3D(){if(!V||!V.renderer)return;const r=$('#v3d').getBoundingClientRect();V.renderer.setSize(r.width,r.height,false);V.cam.aspect=r.width/Math.max(1,r.height);V.cam.updateProjectionMatrix();render3D()}
-function retex(){V.floorMesh.material.map.dispose();V.floorMesh.material.map=floorTex();V.floorMesh.material.needsUpdate=true;
+function retex(){V.scene.traverse(o=>{const m=o.material;if(!m||m.blending!==T.AdditiveBlending)return;if(m.userData.base==null)m.userData.base=m.opacity/(V.k0||1);m.opacity=m.userData.base*glowK()});V.floorMesh.material.map.dispose();V.floorMesh.material.map=floorTex();V.floorMesh.material.needsUpdate=true;
  for(const w of V.walls.concat(V.ceils)){w.material.map.dispose();w.material.map=wallTex(w.userData.bake,V.mode,V.expo,w.userData.rho);w.material.needsUpdate=true}
  V.scene.background=new T.Color(V.mode==='fc'?0x2a2c30:0x101114);render3D()}
 function rayAt(ev){const r=V.renderer.domElement.getBoundingClientRect();const v=new T.Vector2(((ev.clientX-r.left)/r.width)*2-1,-((ev.clientY-r.top)/r.height)*2+1);const rc=new T.Raycaster();rc.setFromCamera(v,V.cam);return rc}
@@ -447,7 +452,7 @@ function ctl3(){const si=V.si;const Ls=V.selL&&S().lines.find(x=>x.id===V.selL);
  $('#c3').classList.toggle('min',!!V.min);$('#c3').innerHTML=`<div class="hd"><h3>3D lighting view</h3><button id="c3min">${V.min?'Show panel':'Hide'}</button></div><div class="sub">${esc((X.META.sheets[si]||{}).label||'')} · ${fxOn(si).length} fixtures</div>
  ${rooms.length?`<div class="fld"><label for="c3r">Show</label><select id="c3r"><option value="">All rooms on this sheet</option>${rooms.map(r=>`<option value="${esc(r.id)}"${r.id===V.room?' selected':''}>${esc(r.name)}</option>`).join('')}</select></div>`:'<div class="note">No rooms drawn: showing the floor around your lights. Draw rooms to get walls, ceilings and reflected light.</div>'}
  <div class="row2"><button data-m="render" class="${V.mode==='render'?'on':''}">Rendered</button><button data-m="fc" class="${V.mode==='fc'?'on':''}">False colour lux</button></div>
- ${V.mode==='render'?`<label>Exposure <input type="range" id="c3e" min="0.2" max="4" step="0.1" value="${V.expo}"></label>`:`<div class="luxleg" style="position:static;background:none;color:inherit;padding:0">${legendHTML()}</div>`}
+ ${V.mode==='render'?`<label>Exposure <input type="range" id="c3e" min="-4" max="3" step="0.25" value="${V.ev||0}"><span id="c3ev" style="min-width:44px;text-align:right;font-variant-numeric:tabular-nums">${(V.ev>0?"+":"")+(V.ev||0)} EV</span></label><div class="note" style="margin-top:-2px">0 EV = a camera set for 300 lx. Lower to see dim scenes as the eye would at night.</div><label style="display:none"></label>`:`<div class="luxleg" style="position:static;background:none;color:inherit;padding:0">${legendHTML()}</div>`}
  <label class="ck"><input type="checkbox" id="c3c"${V.cones?' checked':''}> Light beams</label><label class="ck"><input type="checkbox" id="c3w"${V.showWalls!==false?' checked':''}> Walls and ceilings</label><label class="ck"><input type="checkbox" id="c3l"${V.labels?' checked':''}> Labels</label>
  ${stats}
  ${f&&t?`<h3 style="margin-top:6px">${esc(f.ref)} · ${esc(t.code)}</h3><div class="sub">${esc(t.cat)} · ${fmt(+t.w||0,1)} W · ${fmt(+t.lm||0,0)} lm · ${esc(cctOf(t))} K · ${esc(t.beam)}°</div>
@@ -463,7 +468,7 @@ function ctl3(){const si=V.si;const Ls=V.selL&&S().lines.find(x=>x.id===V.selL);
  q('#c3min').onclick=()=>{V.min=!V.min;ctl3()};
  if(q('#c3r'))q('#c3r').onchange=async e=>{V.room=e.target.value;V.base=null;await build3D(false)};
  $('#c3').querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{V.mode=b.dataset.m;retex();ctl3()});
- if(q('#c3e'))q('#c3e').oninput=e=>{V.expo=+e.target.value;clearTimeout(V.et);V.et=setTimeout(retex,60)};
+ if(q('#c3e'))q('#c3e').oninput=e=>{V.ev=+e.target.value;const t=$('#c3ev');if(t)t.textContent=(V.ev>0?'+':'')+V.ev+' EV';clearTimeout(V.et);V.et=setTimeout(retex,60)};
  q('#c3c').onchange=async e=>{V.cones=e.target.checked;await build3D(false)};q('#c3l').onchange=async e=>{V.labels=e.target.checked;await build3D(false)};
  q('#c3w').onchange=e=>{V.showWalls=e.target.checked;for(const w of V.walls)w.visible=V.showWalls;for(const c of V.ceils)c.visible=V.showWalls;render3D()};
  for(const w of V.walls)w.visible=V.showWalls!==false;for(const c of V.ceils)c.visible=V.showWalls!==false;
