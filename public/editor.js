@@ -319,7 +319,7 @@ function packSpatial(z,cs,cap){if(!cs.length)return[];
  const pos=c=>{const m=mpp(c.L.sheet);return{s:c.L.sheet,p:[(c.fp[0]+c.fp2[0])/2*m,(c.fp[1]+c.fp2[1])/2*m]}};const P=cs.map(pos);
  const dist=(a,b)=>a.s!==b.s?1e6+Math.hypot(a.p[0]-b.p[0],a.p[1]-b.p[1]):Math.hypot(a.p[0]-b.p[0],a.p[1]-b.p[1]);
  const ffd=[];for(const c of cs.slice().sort((a,b)=>b.W-a.W)){let b=ffd.find(b=>b.W+c.W<=cap+1e-9);if(!b){b={W:0};ffd.push(b)}b.W+=c.W}
- const C=[];for(const[k,e]of Object.entries(S.equip||{})){if(k.slice(0,z.key.length+1)!==z.key+'#')continue;const i=+k.slice(z.key.length+1);if(!(i>0)||!e||e.v!==2||e.sheet==null)continue;if(!cs.some(c=>c.L.sheet===e.sheet))continue;const m=mpp(e.sheet);C.push({idx:i,pin:true,s:e.sheet,p:[e.x*m,e.y*m]})}
+ const C=(z.pins||[]).map(q=>({idx:q.idx,pin:true,s:q.s,p:q.p.slice()}));
  const N=Math.max(ffd.length,1);
  while(C.length<N){let best=-1,bd=-1;P.forEach((q,i)=>{const d=C.length?Math.min(...C.map(k=>dist(q,k))):cs[i].W;if(d>bd){bd=d;best=i}});C.push({pin:false,s:P[best].s,p:P[best].p.slice()})}
  let who=[];
@@ -329,7 +329,22 @@ function packSpatial(z,cs,cap){if(!cs.length)return[];
   let moved=0;C.forEach((k,j)=>{if(k.pin)return;const mem=cs.map((c,i)=>i).filter(i=>who[i]===j);if(!mem.length)return;const s0=P[mem[0]].s;const ms=mem.filter(i=>P[i].s===s0);let w=0,x=0,y=0;for(const i of ms){const ww=Math.max(cs[i].W,1);w+=ww;x+=P[i].p[0]*ww;y+=P[i].p[1]*ww}const nx=x/w,ny=y/w;moved+=Math.hypot(nx-k.p[0],ny-k.p[1]);k.s=s0;k.p=[nx,ny]});
   if(moved<0.05&&it>1)break}
  const bins=C.map((k,j)=>({k,W:0,cs:cs.filter((c,i)=>who[i]===j)})).filter(b=>b.cs.length);for(const b of bins)b.W=b.cs.reduce((a,c)=>a+c.W,0);
- const usedIdx=new Set(bins.filter(b=>b.k.pin).map(b=>b.k.idx));let nx=1;
+ return bins}
+/* circuit groups: each drawn run is its own group; parallel short straight runs close together
+   (steps, slats) form one family; very small runs join the nearest group of the same category */
+function lineGroups(lines,cap){const info=lines.map(L=>{const m=mpp(L.sheet);const P=L.pts.map(q=>[q[0]*m,q[1]*m]);let len=0;for(let i=1;i<P.length;i++)len+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);
+  const a=P[0],b=P[P.length-1];const ang=Math.atan2(b[1]-a[1],b[0]-a[0]);const W=total(L)*(+typ(L.type).wpm||0)*Math.max(1,+L.mult||1);return{L,P,len,ang,W,simple:L.pts.length<=3&&!(L.arcs&&L.arcs.length)}});
+ const segD=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1];const t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/((dx*dx+dy*dy)||1)));return Math.hypot(p[0]-a[0]-dx*t,p[1]-a[1]-dy*t)};
+ const samp=P=>{const o=[];for(let i=0;i<P.length-1;i++){const n=Math.max(1,Math.ceil(Math.hypot(P[i+1][0]-P[i][0],P[i+1][1]-P[i][1])/0.15));for(let k=0;k<=n;k++)o.push([P[i][0]+(P[i+1][0]-P[i][0])*k/n,P[i][1]+(P[i+1][1]-P[i][1])*k/n])}return o};
+ const dist=(A,B)=>{if(A.L.sheet!==B.L.sheet)return 1e9;let d=1e9;for(const p of samp(A.P))for(let i=0;i<B.P.length-1;i++)d=Math.min(d,segD(p,B.P[i],B.P[i+1]));for(const p of samp(B.P))for(let i=0;i<A.P.length-1;i++)d=Math.min(d,segD(p,A.P[i],A.P[i+1]));return d};
+ const par=info.map((_,i)=>i);const find=i=>par[i]===i?i:(par[i]=find(par[i]));const uni=(a,b)=>{par[find(a)]=find(b)};
+ for(let i=0;i<info.length;i++)for(let j=i+1;j<info.length;j++){const A=info[i],B=info[j];if(A.L.cat!==B.L.cat)continue;
+  if(A.L.grp&&B.L.grp){if(A.L.grp===B.L.grp)uni(i,j);continue}
+  if(A.simple&&B.simple){let da=Math.abs(A.ang-B.ang)%Math.PI;da=Math.min(da,Math.PI-da);const lr=Math.max(A.len,B.len)/Math.max(0.05,Math.min(A.len,B.len));if(da<0.26&&lr<2.2&&dist(A,B)<0.9)uni(i,j)}}
+ let groups=()=>{const g={};info.forEach((x,i)=>{const r=find(i);(g[r]=g[r]||[]).push(i)});return Object.values(g)};
+ for(const g of groups()){const W=g.reduce((s,i)=>s+info[i].W,0);if(W>=cap*0.1||g.some(i=>info[i].L.grp))continue;let best=-1,bd=1.2;for(let j=0;j<info.length;j++){if(g.includes(j)||info[j].L.cat!==info[g[0]].L.cat)continue;const d=Math.min(...g.map(i=>dist(info[i],info[j])));if(d<bd){bd=d;best=j}}if(best>=0)uni(g[0],best)}
+ return groups().map(g=>new Set(g.map(i=>info[i].L)))}
+function numberBins(bins){const usedIdx=new Set(bins.filter(b=>b.k.pin).map(b=>b.k.idx));let nx=1;
  for(const b of bins.filter(b=>!b.k.pin).sort((a,c)=>(a.k.s-c.k.s)||(a.k.p[1]-c.k.p[1])||(a.k.p[0]-c.k.p[0]))){while(usedIdx.has(nx))nx++;b.idx=nx;usedIdx.add(nx)}
  for(const b of bins)if(b.k.pin)b.idx=b.k.idx;return bins.sort((a,c)=>a.idx-c.idx)}
 function powerCalc(){ensurePower();const PW=S.power,der=+PW.derate||0.8;const Z={};
@@ -340,7 +355,10 @@ function powerCalc(){ensurePower();const PW=S.power,der=+PW.derate||0.8;const Z=
   const big=cands[cands.length-1],cap=big.w*der;
   const cs=z.lines.flatMap(L=>circuitsOf(L,cap));for(const c of cs)c.id='C'+(++cid);z.circuits=cs;
   const split=z.lines.filter(L=>{const n=cs.filter(c=>c.L===L&&c.copy===0).length;return n>1}).map(L=>`${L.ref} (${cs.filter(c=>c.L===L&&c.copy===0).length})`);if(split.length)z.warn.push(`Fed in sections (max ${+t.maxRun||5} m per feed): ${split.join(', ')}`);
-  const bins=packSpatial(z,cs,cap);
+  const pins=[];for(const[k,e]of Object.entries(S.equip||{})){if(k.slice(0,z.key.length+1)!==z.key+'#')continue;const i=+k.slice(z.key.length+1);if(!(i>0)||!e||e.v!==2||e.sheet==null)continue;const m=mpp(e.sheet);pins.push({idx:i,s:e.sheet,p:[e.x*m,e.y*m]})}
+  const grps=lineGroups(z.lines,cap);const gp=grps.map(()=>[]);
+  for(const q of pins){let best=-1,bd=1e18;grps.forEach((g,gi)=>{for(const c of cs){if(!g.has(c.L)||c.L.sheet!==q.s)continue;const m=mpp(c.L.sheet);const d=Math.hypot((c.fp[0]+c.fp2[0])/2*m-q.p[0],(c.fp[1]+c.fp2[1])/2*m-q.p[1]);if(d<bd){bd=d;best=gi}}});if(best>=0)gp[best].push(q)}
+  let bins=[];grps.forEach((g,gi)=>{bins=bins.concat(packSpatial({pins:gp[gi]},cs.filter(c=>g.has(c.L)),cap))});bins=numberBins(bins);
   const dec=PW.mode==='driver'?null:PW.decoders.find(d=>d.kind===kind);if(PW.mode!=='driver'&&!dec)z.warn.push(`No ${kind} DALI decoder in the library`);
   bins.forEach((b,i)=>{const u=cands.find(u=>u.w*der>=b.W)||big;const d={id:z.key+'#'+b.idx,zone:z,u,unit:u.name,unitW:u.w,W:b.W,load:b.W/u.w,circuits:b.cs.sort((a,c)=>a.L.ref.localeCompare(c.L.ref,undefined,{numeric:true})||a.copy-c.copy||a.k-c.k)};
    add(u.name,1);if(dec){const ich=b.W/V/(CHN[kind]||1);d.dec=dec;d.decN=Math.max(1,Math.ceil(ich/(+dec.apc||5)));add(dec.name,d.decN)}
