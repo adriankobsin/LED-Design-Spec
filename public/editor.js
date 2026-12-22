@@ -152,7 +152,7 @@ stage.addEventListener('pointermove',ev=>{if(ev.target.closest&&ev.target.closes
  const w=S2W(s);
  if(drag&&drag.k==='pan'&&ptrs.size){const d=sub(s,drag.s);if(len(d)>4)drag.moved=true;if(drag.moved){view={...drag.v,x:drag.v.x-d[0]/view.z,y:drag.v.y-d[1]/view.z};queue()}}
  if(drag&&drag.k==='v'){const L=S.lines.find(l=>l.id===selId);const prev=selV>0?L.pts[selV-1]:null;const p=snap(w,ev,prev);L.pts[selV]=p;drag.moved=true;dirtyLive()}
- if(drag&&drag.k==='eq'){const p=sub(w,drag.off);if(!S.equip)S.equip={};S.equip[drag.id]={sheet,x:p[0],y:p[1]};drag.moved=true;dirtyLive()}
+ if(drag&&drag.k==='eq'){const p=sub(w,drag.off);if(!S.equip)S.equip={};S.equip[drag.id]={sheet,x:p[0],y:p[1],v:2};drag.moved=true;dirtyLive()}
  if(drag&&drag.k==='ext'){drag.move(w,ev);drag.moved=true;touch();draw();return}
  if(drag&&drag.k==='m'){const L=S.lines.find(l=>l.id===selId);L.arcs[drag.i]=w;drag.moved=true;dirtyLive()}
  if(tool==='draw'&&draft){const last=draft.pts[draft.pts.length-1];cur=snap(w,ev,draft.pendingMid?null:last)}
@@ -319,7 +319,7 @@ function packSpatial(z,cs,cap){if(!cs.length)return[];
  const pos=c=>{const m=mpp(c.L.sheet);return{s:c.L.sheet,p:[(c.fp[0]+c.fp2[0])/2*m,(c.fp[1]+c.fp2[1])/2*m]}};const P=cs.map(pos);
  const dist=(a,b)=>a.s!==b.s?1e6+Math.hypot(a.p[0]-b.p[0],a.p[1]-b.p[1]):Math.hypot(a.p[0]-b.p[0],a.p[1]-b.p[1]);
  const ffd=[];for(const c of cs.slice().sort((a,b)=>b.W-a.W)){let b=ffd.find(b=>b.W+c.W<=cap+1e-9);if(!b){b={W:0};ffd.push(b)}b.W+=c.W}
- const C=[];for(const[k,e]of Object.entries(S.equip||{})){if(k.slice(0,z.key.length+1)!==z.key+'#')continue;const i=+k.slice(z.key.length+1);if(!(i>0)||!e||e.sheet==null)continue;if(!cs.some(c=>c.L.sheet===e.sheet))continue;const m=mpp(e.sheet);C.push({idx:i,pin:true,s:e.sheet,p:[e.x*m,e.y*m]})}
+ const C=[];for(const[k,e]of Object.entries(S.equip||{})){if(k.slice(0,z.key.length+1)!==z.key+'#')continue;const i=+k.slice(z.key.length+1);if(!(i>0)||!e||e.v!==2||e.sheet==null)continue;if(!cs.some(c=>c.L.sheet===e.sheet))continue;const m=mpp(e.sheet);C.push({idx:i,pin:true,s:e.sheet,p:[e.x*m,e.y*m]})}
  const N=Math.max(ffd.length,1);
  while(C.length<N){let best=-1,bd=-1;P.forEach((q,i)=>{const d=C.length?Math.min(...C.map(k=>dist(q,k))):cs[i].W;if(d>bd){bd=d;best=i}});C.push({pin:false,s:P[best].s,p:P[best].p.slice()})}
  let who=[];
@@ -397,7 +397,7 @@ function schem(){const R=powerCalc();const PW=S.power;const out={drivers:[],cabl
   let ax=wmedian(ws.map(x=>({v:x.p[0],w:x.w}))),ay=wmedian(ws.map(x=>({v:x.p[1],w:x.w})));ay-=bh*1.6;
   ax=Math.max(bw/2+4,Math.min(sh.w-bw/2-4,ax));ay=Math.max(bh+4,Math.min(sh.h-bh-4,ay));
   const L0=placed[d.sheet]=placed[d.sheet]||[];let guard=0;while(guard++<40&&L0.some(q=>Math.abs(q[0]-ax)<bw&&Math.abs(q[1]-ay)<bh*2.2)){ay+=bh*2.3;if(ay>sh.h-bh){ay=bh+4;ax+=bw*1.05}}
-  const e=S.equip[d.id];d.moved=!!(e&&e.sheet===d.sheet);d.x=d.moved?e.x:ax;d.y=d.moved?e.y:ay;L0.push([d.x,d.y]);
+  const e=S.equip[d.id];d.moved=!!(e&&e.v===2&&e.sheet===d.sheet);d.x=d.moved?e.x:ax;d.y=d.moved?e.y:ay;L0.push([d.x,d.y]);
   d.unitShort=short(d.unit)+(d.dec?` + ${d.decN}× ${short(d.dec.name)}`:'');out.drivers.push(d);
   for(const c of d.circuits){const amps=c.W/V;if(c.L.sheet!==d.sheet){out.off.push({L:c.L,c,d,p:c.fp});continue}
    const fp=(Math.abs(c.fp2[0]-d.x)+Math.abs(c.fp2[1]-d.y)<Math.abs(c.fp[0]-d.x)+Math.abs(c.fp[1]-d.y))?c.fp2:c.fp;c.feed=fp;const route=[[d.x,d.y],[fp[0],d.y],fp];const lm=(Math.abs(fp[0]-d.x)+Math.abs(fp[1]-d.y))*mpp(d.sheet)*1.1+0.5;const cb=cableFor(lm,amps,V);

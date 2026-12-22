@@ -14,10 +14,10 @@ function loadScript(src) {
 export default function Editor({ id }) {
   useEffect(() => {
     document.body.classList.add('editor');
-    let link = document.createElement('link'); link.rel = 'stylesheet'; link.href = '/editor.css?v=13'; document.head.appendChild(link);
+    let link = document.createElement('link'); link.rel = 'stylesheet'; link.href = '/editor.css?v=14'; document.head.appendChild(link);
     (async () => {
       try {
-        for (const s of ['/vendor/pdf.min.js', '/vendor/pdf-lib.min.js', '/vendor/xlsx.full.min.js', '/lighting.js?v=13', '/editor.js?v=13']) await loadScript(s);
+        for (const s of ['/vendor/pdf.min.js', '/vendor/pdf-lib.min.js', '/vendor/xlsx.full.min.js', '/lighting.js?v=14', '/editor.js?v=14']) await loadScript(s);
         await window.startEditor({ projectId: id, upload });
       } catch (e) { const t = document.querySelector('#loadTxt'); if (t) t.textContent = 'Could not start the editor: ' + e.message; }
     })();
