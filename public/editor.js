@@ -313,6 +313,7 @@ function pointAlong(L,dist){const P=L.pts;let acc=0;for(let i=0;i<P.length-1;i++
 function unitsFor(kind,V){const PW=S.power;return(PW.mode==='driver'?PW.drivers.filter(d=>d.kind===kind&&+d.v===V):PW.psus.filter(p=>+p.v===V)).slice().sort((a,b)=>a.w-b.w)}
 function circuitsOf(L,capW){const t=typ(L.type),wpm=+t.wpm||0,mr=+t.maxRun||5,pl=lineLen(L),mult=Math.max(1,Math.round(+L.mult||1)),extra=+L.extra||0;
  let n=Math.max(1,Math.ceil(pl/mr));if(capW>0&&wpm>0)n=Math.max(n,Math.ceil((pl+extra)*wpm/capW));
+ if(capW>0&&wpm>0){const kd=Math.ceil((pl+extra)*wpm*mult/capW-1e-9);if(kd>1){let g=0;while((n*mult)%kd!==0&&g++<64)n++}}
  const tot=polyLenPt(L),out=[];for(let c=0;c<mult;c++)for(let k=0;k<n;k++){const m=pl/n+(c===0&&k===0?extra:0);out.push({L,copy:c,copies:mult,k,n,m,W:m*wpm,fp:pointAlong(L,tot*k/n),fp2:pointAlong(L,tot*(k+1)/n)})}return out}
 /* group circuits into drivers by location: each driver takes the strips nearest to it,
    within its capacity; drivers the user has dragged stay put and pull the nearest strips */
@@ -345,6 +346,18 @@ function lineGroups(lines,cap){const info=lines.map(L=>{const m=mpp(L.sheet);con
  let groups=()=>{const g={};info.forEach((x,i)=>{const r=find(i);(g[r]=g[r]||[]).push(i)});return Object.values(g)};
  for(const g of groups()){const W=g.reduce((s,i)=>s+info[i].W,0);if(W>=cap*0.1||g.some(i=>info[i].L.grp))continue;let best=-1,bd=1.2;for(let j=0;j<info.length;j++){if(g.includes(j)||info[j].L.cat!==info[g[0]].L.cat)continue;const d=Math.min(...g.map(i=>dist(info[i],info[j])));if(d<bd){bd=d;best=j}}if(best>=0)uni(g[0],best)}
  return groups().map(g=>new Set(g.map(i=>info[i].L)))}
+/* keep each run whole on one driver when it fits; runs bigger than one driver are cut into
+   equal contiguous parts so every part gets the same driver model */
+function packGroup(pins,gcs,cap){const mk=arr=>({W:arr.reduce((s,c)=>s+c.W,0),L:arr[0].L,fp:arr[0].fp,fp2:arr[arr.length-1].fp2,members:arr});
+ const byL=new Map();for(const c of gcs){if(!byL.has(c.L))byL.set(c.L,[]);byL.get(c.L).push(c)}const items=[];
+ for(const[,arr]of byL){arr.sort((a,b)=>a.k-b.k||a.copy-b.copy);const W=arr.reduce((s,c)=>s+c.W,0);if(W<=cap+1e-9){items.push(mk(arr));continue}
+  const secs=[];for(const c of arr){let x=secs.find(q=>q.k===c.k);if(!x){x={k:c.k,cs:[],W:0};secs.push(x)}x.cs.push(c);x.W+=c.W}
+  if(secs.some(x=>x.W>cap+1e-9)){for(const x of secs)for(const c of x.cs)items.push(mk([c]));continue}
+  const parts=lim=>{const o=[];let cur=[],cw=0;for(const x of secs){if(cur.length&&cw+x.W>lim+1e-9){o.push(cur);cur=[];cw=0}cur.push(x);cw+=x.W}if(cur.length)o.push(cur);return o};
+  let k=Math.ceil(W/cap-1e-9),best=null;
+  for(;k<=secs.length&&!best;k++){let lo=Math.max(...secs.map(x=>x.W)),hi=cap;if(parts(hi).length>k)continue;for(let it=0;it<30;it++){const mid=(lo+hi)/2;if(parts(mid).length<=k)hi=mid;else lo=mid}best=parts(hi)}
+  for(const g of best||parts(cap))items.push(mk(g.flatMap(x=>x.cs)))}
+ const bins=packSpatial({pins},items,cap);for(const b of bins){b.cs=b.cs.flatMap(i=>i.members);b.W=b.cs.reduce((a,c)=>a+c.W,0)}return bins}
 function numberBins(bins){const usedIdx=new Set(bins.filter(b=>b.k.pin).map(b=>b.k.idx));let nx=1;
  for(const b of bins.filter(b=>!b.k.pin).sort((a,c)=>(a.k.s-c.k.s)||(a.k.p[1]-c.k.p[1])||(a.k.p[0]-c.k.p[0]))){while(usedIdx.has(nx))nx++;b.idx=nx;usedIdx.add(nx)}
  for(const b of bins)if(b.k.pin)b.idx=b.k.idx;return bins.sort((a,c)=>a.idx-c.idx)}
@@ -359,9 +372,10 @@ function powerCalc(){ensurePower();const PW=S.power,der=+PW.derate||0.8;const Z=
   const pins=[];for(const[k,e]of Object.entries(S.equip||{})){if(k.slice(0,z.key.length+1)!==z.key+'#')continue;const i=+k.slice(z.key.length+1);if(!(i>0)||!e||e.v!==2||e.sheet==null)continue;const m=mpp(e.sheet);pins.push({idx:i,s:e.sheet,p:[e.x*m,e.y*m]})}
   const grps=lineGroups(z.lines,cap);const gp=grps.map(()=>[]);
   for(const q of pins){let best=-1,bd=1e18;grps.forEach((g,gi)=>{for(const c of cs){if(!g.has(c.L)||c.L.sheet!==q.s)continue;const m=mpp(c.L.sheet);const d=Math.hypot((c.fp[0]+c.fp2[0])/2*m-q.p[0],(c.fp[1]+c.fp2[1])/2*m-q.p[1]);if(d<bd){bd=d;best=gi}}});if(best>=0)gp[best].push(q)}
-  let bins=[];grps.forEach((g,gi)=>{bins=bins.concat(packSpatial({pins:gp[gi]},cs.filter(c=>g.has(c.L)),cap))});bins=numberBins(bins);
+  let bins=[];grps.forEach((g,gi)=>{bins=bins.concat(packGroup(gp[gi],cs.filter(c=>g.has(c.L)),cap))});bins=numberBins(bins);
   const dec=PW.mode==='driver'?null:PW.decoders.find(d=>d.kind===kind);if(PW.mode!=='driver'&&!dec)z.warn.push(`No ${kind} DALI decoder in the library`);
-  bins.forEach((b,i)=>{const u=cands.find(u=>u.w*der>=b.W)||big;const d={id:z.key+'#'+b.idx,zone:z,u,unit:u.name,unitW:u.w,W:b.W,load:b.W/u.w,circuits:b.cs.sort((a,c)=>a.L.ref.localeCompare(c.L.ref,undefined,{numeric:true})||a.copy-c.copy||a.k-c.k)};
+  const stdU=PW.pref==='std'?(cands.find(u=>u.w*der>=Math.max(0,...bins.map(b=>b.W))-1e-9)||big):null;
+  bins.forEach((b,i)=>{const u=stdU||cands.find(u=>u.w*der>=b.W-1e-9)||big;const d={id:z.key+'#'+b.idx,zone:z,u,unit:u.name,unitW:u.w,W:b.W,load:b.W/u.w,circuits:b.cs.sort((a,c)=>a.L.ref.localeCompare(c.L.ref,undefined,{numeric:true})||a.copy-c.copy||a.k-c.k)};
    add(u.name,1);if(dec){const ich=b.W/V/(CHN[kind]||1);d.dec=dec;d.decN=Math.max(1,Math.ceil(ich/(+dec.apc||5)));add(dec.name,d.decN)}
    const na=dec?d.decN:1;d.addr=[];for(let j=0;j<na;j++){const a={bus:Math.floor(addr/per)+1,a:addr%per};d.addr.push(a);z.addr.push(a);addr++}
    for(const c of d.circuits)c.d=d;z.drivers.push(d)});
@@ -375,7 +389,9 @@ function panePower(){const el=$('#p-power');const R=powerCalc(),PW=S.power;
  <div class="fld"><label for="pwM">System</label><select id="pwM"><option value="driver"${PW.mode==='driver'?' selected':''}>DALI CV drivers (PSU built in)</option><option value="psu"${PW.mode==='psu'?' selected':''}>24 V PSU + DALI decoders</option></select>
  <label for="pwD">Max loading %</label><input id="pwD" type="number" min="50" max="100" step="5" value="${Math.round((+PW.derate||0.8)*100)}">
  <label for="pwB">Addresses per bus</label><input id="pwB" type="number" min="1" max="64" step="1" value="${esc(PW.perBus)}">
- <label for="pwV">Max cable drop %</label><input id="pwV" type="number" min="1" max="10" step="0.5" value="${esc(PW.maxVd||3)}"></div>
+ <label for="pwV">Max cable drop %</label><input id="pwV" type="number" min="1" max="10" step="0.5" value="${esc(PW.maxVd||3)}">
+ <label for="pwP">Driver size</label><select id="pwP"><option value="fit"${PW.pref!=='std'?' selected':''}>Smallest that fits each driver</option><option value="std"${PW.pref==='std'?' selected':''}>One size for all drivers in a zone</option></select></div>
+ <p class="note">Each LED run is kept whole on one driver when it fits. A run too long for one driver is split into equal parts so the drivers match.</p>
  <p class="note">Each zone is one DALI-controlled group. A zone is the room plus LED type unless you type a <b>DALI zone</b> name on the line (Line tab). Units are sized so no driver or PSU runs above the max loading. Lines longer than the type's max run per feed are flagged for extra feeds.</p>
  <h2>Bill of materials</h2><table><tbody>${Object.entries(R.bom).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="n">${v}</td></tr>`).join('')||'<tr><td class="sub">No lines yet</td></tr>'}</tbody></table>
  <h2>Zones</h2><div class="scroll"><table><thead><tr><th>Zone</th><th class="n">m</th><th class="n">W</th><th>Units</th><th class="n">Load</th><th>DALI</th></tr></thead><tbody>
@@ -389,7 +405,7 @@ function panePower(){const el=$('#p-power');const R=powerCalc(),PW=S.power;
  <div class="row2"><button id="addDrv">Add driver</button></div>
  ${libTable('psus',['name','v','w'],['Name','V','W'])}<div class="row2"><button id="addPsu">Add PSU</button></div>
  ${libTable('decoders',['name','kind','apc'],['Name','Kind','A per ch'])}<div class="row2"><button id="addDec">Add decoder</button></div>`;
- $('#pwM').onchange=e=>change(()=>PW.mode=e.target.value);$('#pwD').onchange=e=>change(()=>PW.derate=Math.min(1,Math.max(.3,(+e.target.value||80)/100)));$('#pwB').onchange=e=>change(()=>PW.perBus=Math.min(64,Math.max(1,+e.target.value||64)));$('#pwV').onchange=e=>change(()=>PW.maxVd=Math.min(10,Math.max(1,+e.target.value||3)));
+ $('#pwM').onchange=e=>change(()=>PW.mode=e.target.value);$('#pwD').onchange=e=>change(()=>PW.derate=Math.min(1,Math.max(.3,(+e.target.value||80)/100)));$('#pwB').onchange=e=>change(()=>PW.perBus=Math.min(64,Math.max(1,+e.target.value||64)));$('#pwV').onchange=e=>change(()=>PW.maxVd=Math.min(10,Math.max(1,+e.target.value||3)));$('#pwP').onchange=e=>change(()=>PW.pref=e.target.value);
  $('#schOn').onclick=()=>{showSch=!showSch;toolsUI();draw();panePower()};if($('#schReset'))$('#schReset').onclick=()=>change(()=>{S.equip={}});
  el.querySelectorAll('[data-lib]').forEach(i=>i.onchange=()=>change(()=>{const o=PW[i.dataset.lib][+i.dataset.i];o[i.dataset.f]=i.type==='number'?+i.value:i.value}));
  el.querySelectorAll('[data-libdel]').forEach(b=>b.onclick=()=>change(()=>PW[b.dataset.libdel].splice(+b.dataset.i,1)));
