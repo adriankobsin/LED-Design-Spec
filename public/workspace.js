@@ -46,7 +46,12 @@ function foot(){const f=$('#wsFoot');if(!f)return;const i=STEPS.indexOf(BY[step]
  f.innerHTML=(p?`<button data-go="${p.id}"><small>Back</small><b>‹ ${p.label}</b></button>`:'<span class="ph"></span>')+(n?`<button class="nx" data-go="${n.id}"><small>Next step</small><b>${n.title} ›</b></button>`:'<span class="ph"></span>');
  f.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go))}
 
-function tools(){const tb=$('#tools');if(!tb)return;for(const b of tb.querySelectorAll('[data-s]'))b.hidden=!b.dataset.s.split(' ').includes(step);ovSync()}
+const EDIT_ONLY=['dwAdd','tCal','tDraw','tFx','tRoom','tCir'];
+function tools(){const tb=$('#tools');if(!tb)return;const L=LT();const ro=L&&!L.CAN;for(const b of document.querySelectorAll('#tools [data-s],#layers [data-s]'))b.hidden=!b.dataset.s.split(' ').includes(step)||(ro&&EDIT_ONLY.includes(b.id));ovSync();pxSync()}
+function pxSync(){for(const b of document.querySelectorAll('[data-px]')){const t=document.getElementById(b.dataset.px);if(t)b.classList.toggle('on',t.classList.contains('on'))}const a=$('#tArc'),d=$('#dArc');if(a&&d)d.classList.toggle('on',a.classList.contains('on'))}
+function wireProxies(){for(const b of document.querySelectorAll('[data-px]'))b.onclick=()=>{const t=document.getElementById(b.dataset.px);if(t)t.click();setTimeout(pxSync,0)};
+ const d=$('#dArc');if(d)d.onclick=()=>{$('#tArc').click();setTimeout(pxSync,0)};const m=$('#mAdd');if(m)m.onclick=()=>{go('dw');setTimeout(()=>$('#dwAdd').click(),60)};
+ for(const id of ['tSch','tRef','tArc']){const n=document.getElementById(id);if(n)new MutationObserver(pxSync).observe(n,{attributes:true,attributeFilter:['class']})}}
 function ovSync(){const a=$('#t3d'),v=$('#v3d');if(a&&v)a.classList.toggle('on',!v.hidden);const e=$('#tEl'),w=$('#vel');if(e&&w)e.classList.toggle('on',!w.hidden)}
 function watchOv(){for(const id of ['v3d','vel']){const n=document.getElementById(id);if(n)new MutationObserver(ovSync).observe(n,{attributes:true,attributeFilter:['hidden']})}}
 
@@ -77,7 +82,7 @@ function cue(){let c=$('#stepCue');const stg=$('#stage');if(!stg)return;if(!c){c
 
 document.addEventListener('keydown',e=>{if(!e.altKey||e.ctrlKey||e.metaKey)return;const k=+e.key;if(k>=1&&k<=STEPS.length){e.preventDefault();go(STEPS[k-1].id)}});
 
-function boot(){const L=LT();if(!L||!$('#rail')){setTimeout(boot,120);return}watchOv();
+function boot(){const L=LT();if(!L||!$('#rail')){setTimeout(boot,120);return}watchOv();wireProxies();
  const hb=$('#bHelp');if(hb)hb.onclick=()=>{if($('#tabSel').value==='help'){openPane(BY[step].panes[0][0])}else{silent=true;L.tab('help');silent=false;head()}};
  const ld=$('#load');const q=new URL(location.href).searchParams.get('step');let saved=null;try{saved=localStorage.getItem(LS)}catch(e){}
  let first=BY[q]?q:(BY[saved]?saved:null);
