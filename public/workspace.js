@@ -60,7 +60,7 @@ function go(id,opts={}){if(!BY[id])return;const prev=step;if(prev!==id)closeOver
  const s=BY[id];const want=sub[id]&&s.panes.some(([p])=>p===sub[id])?sub[id]:s.panes[0][0];
  const L=LT();if(L&&prev!==id&&!opts.keepTool){try{if(L.tool!=='sel'&&!(id==='strips'&&L.tool==='draw')&&!(id==='fx'&&(L.tool==='fix'||L.tool==='room'))&&!(id==='dw'&&L.tool==='cal'))L.setTool('sel')}catch(e){}}
  if(!opts.noPane)openPane(want);
- if(prev!==id&&!opts.auto){const sb=$('#tSch');if(prev==='power'&&autoSch&&sb&&sb.classList.contains('on')){sb.click()}autoSch=false;if(id==='power'&&sb&&!sb.classList.contains('on')){sb.click();autoSch=true}
+ if(prev!==id&&!opts.auto){const sb=$('#tSch');if(id==='power'&&sb&&!sb.classList.contains('on')){sb.click()}
   if(id==='el'&&$('#vel').hidden&&cnt().strips+cnt().fx>0)setTimeout(()=>$('#tEl').click(),30)}
  rail();tools();head();cue();const u=new URL(location.href);if(u.searchParams.get('step')!==id){u.searchParams.set('step',id);history.replaceState(null,'',u)}}
 

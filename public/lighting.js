@@ -3,12 +3,14 @@
 window.lightingExt=function(X){
 'use strict';
 const {HK,$,esc,fmt,opts}=X;
-const FXCATS=['Downlight','Spotlight','Wall light','Pendant','Linear','Uplight','Step light','Other'];
-const PREF={Downlight:'DL',Spotlight:'SP','Wall light':'WL',Pendant:'PD',Linear:'LN',Uplight:'UP','Step light':'ST',Other:'FX'};
+const FXCATS=['Downlight','Spotlight','Wall light','Pendant','Linear','Uplight','Step light','Floor lamp','Table / desk lamp','Other'];
+const PREF={'Floor lamp':'FL','Table / desk lamp':'TL',Downlight:'DL',Spotlight:'SP','Wall light':'WL',Pendant:'PD',Linear:'LN',Uplight:'UP','Step light':'ST',Other:'FX'};
 const FCTRL=['DALI DT6','DALI DT8 TW','DALI DT8 RGBW','Phase','On/Off'];
 const DRV=['Remote CC driver','Remote 24 V CV','Integral driver'];
 const REFL=[[0.1,'Very dark 10%'],[0.2,'Dark 20%'],[0.3,'Wood / mid 30%'],[0.5,'Light 50%'],[0.7,'White 70%'],[0.8,'Bright white 80%']];
 const RAD=Math.PI/180;
+const LAMPS=[{code:'FL-15-27',name:'Floor lamp 15 W 2700 K, diffuse shade',maker:'',cat:'Floor lamp',area:'Interior',w:15,lm:1100,cct:2700,cri:90,beam:150,ip:'IP20',cut:'',ctrl:'Phase',drv:'Integral driver',ma:'',color:'#b5651d',h0:1.55,note:'Loose lamp on a dimmed socket outlet'},
+ {code:'TL-06-27',name:'Table / desk lamp 6 W 2700 K, shade',maker:'',cat:'Table / desk lamp',area:'Interior',w:6,lm:450,cct:2700,cri:90,beam:140,ip:'IP20',cut:'',ctrl:'Phase',drv:'Integral driver',ma:'',color:'#8f5b2e',h0:1.15,note:'Loose lamp on a dimmed socket outlet'}];
 const DEF_FX=[
  {id:'F1',code:'DL-07-30',name:'Recessed downlight 7 W 3000 K 36°',maker:'',cat:'Downlight',area:'Interior',w:7,lm:600,cct:3000,cri:90,beam:36,ip:'IP44',cut:68,ctrl:'DALI DT6',drv:'Remote CC driver',ma:350,color:'#e8a33d'},
  {id:'F2',code:'SP-10-TW',name:'Adjustable spot 10 W tunable white 24°',maker:'',cat:'Spotlight',area:'Interior',w:10,lm:820,cct:3000,cri:95,beam:24,ip:'IP20',cut:75,ctrl:'DALI DT8 TW',drv:'Remote CC driver',ma:500,color:'#d9480f'},
@@ -16,7 +18,7 @@ const DEF_FX=[
  {id:'F4',code:'EX-DL-05',name:'Exterior downlight 5 W 3000 K IP65 40°',maker:'',cat:'Downlight',area:'Exterior',w:5,lm:420,cct:3000,cri:90,beam:40,ip:'IP65',cut:60,ctrl:'DALI DT6',drv:'Remote CC driver',ma:350,color:'#1c7ed6'}];
 let selFx=null,selRoom=null,rdraft=null,showLux=false,lastFx=null,tyCat='All',tyLoc='All',tyQ='';
 const S=()=>X.S;
-function ensure(){const s=X.S;if(!s.fxTypes)s.fxTypes=JSON.parse(JSON.stringify(DEF_FX));if(!s.fx)s.fx=[];if(!s.rooms)s.rooms=[];if(!s.ceil)s.ceil={};if(!s.lux)s.lux={mf:0.8,wp:0.8};if(!s.elec)s.elec={V:230,mcbA:10,maxW:1600,maxDev:12,eff:0.9,dev:'RCBO',cable:'3G1.5 mm²'};{const E=s.elec;if(!E.panels)E.panels=[{id:'P1',tag:'LCC-01',name:'Lighting control cabinet',loc:'Technical room',supply:'From main switchboard',inc:'MCCB 3P 63 A',feeder:'5G16 mm²'}];if(!E.mods)E.mods=[];if(!E.boards)E.boards={};if(!E.cb)E.cb={};if(!E.cDali)E.cDali='2×1.5 mm² DALI, halogen-free marine';if(!E.cFx)E.cFx='2×1.0 mm² halogen-free';if(!E.cLed)E.cLed='2-core, sized for voltage drop';if(!E.nextP)E.nextP=2;if(!E.nextM)E.nextM=1}if(!s.nextFx)s.nextFx=1;if(!s.nextRoom)s.nextRoom=1}
+function ensure(){const s=X.S;if(!s.fxTypes)s.fxTypes=JSON.parse(JSON.stringify(DEF_FX));if(!s.presetLamps){s.presetLamps=1;for(const t of LAMPS)if(!s.fxTypes.some(x=>x.code===t.code)){let n=1;while(s.fxTypes.some(x=>x.id==='F'+n))n++;s.fxTypes.push(Object.assign({},t,{id:'F'+n}))}}if(!s.fxEq)s.fxEq={};if(!s.fx)s.fx=[];if(!s.rooms)s.rooms=[];if(!s.ceil)s.ceil={};if(!s.lux)s.lux={mf:0.8,wp:0.8};if(!s.elec)s.elec={V:230,mcbA:10,maxW:1600,maxDev:12,eff:0.9,dev:'RCBO',cable:'3G1.5 mm²'};{const E=s.elec;if(!E.panels)E.panels=[{id:'P1',tag:'LCC-01',name:'Lighting control cabinet',loc:'Technical room',supply:'From main switchboard',inc:'MCCB 3P 63 A',feeder:'5G16 mm²'}];if(!E.mods)E.mods=[];if(!E.boards)E.boards={};if(!E.cb)E.cb={};if(!E.cDali)E.cDali='2×1.5 mm² DALI, halogen-free marine';if(!E.cFx)E.cFx='2×1.0 mm² halogen-free';if(!E.cLed)E.cLed='2-core, sized for voltage drop';if(!E.nextP)E.nextP=2;if(!E.nextM)E.nextM=1}if(!s.nextFx)s.nextFx=1;if(!s.nextRoom)s.nextRoom=1}
 {const XO=X.XO;for(const k of ['fxs','rooms','el','fxd'])if(XO[k]===undefined)XO[k]=true}
 const ftype=id=>S().fxTypes.find(t=>t.id===id);
 const mppS=si=>X.mpp(si);
@@ -33,7 +35,7 @@ const roomsOn=si=>S().rooms.filter(r=>r.sheet===si);
 const fxOn=si=>S().fx.filter(f=>f.sheet===si);
 function roomAt(si,p){return roomsOn(si).find(r=>inPoly(p,r.pts))||null}
 function ceilAt(si,p){const r=roomAt(si,p);return r?(+r.ceil||2.4):(+S().ceil[si]||2.4)}
-function autoH(f){const t=ftype(f.type)||{};const c=ceilAt(f.sheet,[f.x,f.y]);if(t.h0)return +t.h0;switch(t.cat){case 'Wall light':return Math.min(1.8,c-0.2);case 'Step light':return 0.3;case 'Uplight':return 0.02;case 'Pendant':return Math.max(1.6,c-0.7);default:return c}}
+function autoH(f){const t=ftype(f.type)||{};const c=ceilAt(f.sheet,[f.x,f.y]);if(t.h0)return +t.h0;switch(t.cat){case 'Wall light':return Math.min(1.8,c-0.2);case 'Step light':return 0.3;case 'Floor lamp':return 1.55;case 'Table / desk lamp':return 1.15;case 'Uplight':return 0.02;case 'Pendant':return Math.max(1.6,c-0.7);default:return c}}
 const mountH=f=>(f.h!=null&&f.h!=='')?+f.h:autoH(f);
 function aimOf(f,t){const cat=t.cat;let tilt=+f.tilt||0,rot=+f.rot||0;if(cat==='Uplight')return[0,0,1];if(cat==='Step light'&&!tilt)tilt=60;
  const st=Math.sin(tilt*RAD);return[st*Math.sin(rot*RAD),-st*Math.cos(rot*RAD),-Math.cos(tilt*RAD)]}
@@ -55,7 +57,8 @@ const LAMB=(()=>{const a=new Float32Array(181);for(let d=0;d<90;d++)a[d]=Math.co
 /* every light source on a sheet, in metres: {p:[x,y,z],a:[ax,ay,az],tbl,k,rgb,lm} */
 function sources(si,fxList){ensure();const m=mppS(si);const out=[];
  for(const f of (fxList||fxOn(si))){const t=ftype(f.type);if(!t)continue;const tb=table(t),rgb=rgbK(cctOf(t)),p=[f.x*m,f.y*m,mountH(f)];
-  if(t.cat==='Wall light'){out.push({p,a:[0,0,1],tbl:tb,k:.5,rgb,lm:(+t.lm||0)*.5,f},{p,a:[0,0,-1],tbl:tb,k:.5,rgb,lm:(+t.lm||0)*.5,f})}else out.push({p,a:aimOf(f,t),tbl:tb,k:1,rgb,lm:+t.lm||0,f})}
+  const isLamp=t.cat==='Floor lamp'||t.cat==='Table / desk lamp';
+  if(isLamp){out.push({p,a:[0,0,1],tbl:tb,k:.3,rgb,lm:(+t.lm||0)*.3,f},{p,a:[0,0,-1],tbl:tb,k:.7,rgb,lm:(+t.lm||0)*.7,f})}else if(t.cat==='Wall light'){out.push({p,a:[0,0,1],tbl:tb,k:.5,rgb,lm:(+t.lm||0)*.5,f},{p,a:[0,0,-1],tbl:tb,k:.5,rgb,lm:(+t.lm||0)*.5,f})}else out.push({p,a:aimOf(f,t),tbl:tb,k:1,rgb,lm:+t.lm||0,f})}
  for(const L of S().lines){if(L.sheet!==si)continue;const lt=X.typ(L.type);const lmpm=+lt.lmpm||(+lt.wpm||0)*90;if(!lmpm||L.pts.length<2)continue;
   const mult=Math.max(1,+L.mult||1);const rgb=rgbK(cctOf(lt));const pcs=X.pieces(L,si);const step=0.3/m;
   for(const pc of pcs){const segs=[];if(pc.k==='A'){const n=Math.max(2,Math.ceil(pc.len/step));for(let i=0;i<n;i++){const t0=pc.t0+pc.dt*(i+.5)/n;segs.push([[pc.c[0]+pc.r*Math.cos(t0),pc.c[1]+pc.r*Math.sin(t0)],pc.len/n])}}
@@ -109,6 +112,8 @@ function symSVG(cat,x,y,r,col,sel,aim){const s=`stroke="${sel?'#ff4f00':col}" st
  else if(cat==='Spotlight'){g+=`<circle cx="${x}" cy="${y}" r="${r*.35}" fill="${col}"/>`;if(aim)g+=`<line x1="${x}" y1="${y}" x2="${x+aim[0]*r*2}" y2="${y+aim[1]*r*2}" ${s}/>`}
  else if(cat==='Wall light')g+=`<path d="M${x-r} ${y}A${r} ${r} 0 0 1 ${x+r} ${y}Z" fill="${col}"/>`;
  else if(cat==='Uplight')g+=`<circle cx="${x}" cy="${y}" r="${r*.5}" fill="none" ${s}/>`;
+ else if(cat==='Floor lamp')g+=`<circle cx="${x}" cy="${y}" r="${r*.55}" fill="none" ${s}/><circle cx="${x}" cy="${y}" r="${r*.18}" fill="${col}"/>`;
+ else if(cat==='Table / desk lamp')g+=`<rect x="${x-r*.55}" y="${y-r*.55}" width="${r*1.1}" height="${r*1.1}" fill="none" ${s}/><circle cx="${x}" cy="${y}" r="${r*.18}" fill="${col}"/>`;
  else if(cat==='Step light')g+=`<rect x="${x-r*.6}" y="${y-r*.25}" width="${r*1.2}" height="${r*.5}" fill="${col}"/>`;
  else g+=`<circle cx="${x}" cy="${y}" r="${r*.3}" fill="${col}"/>`;return g}
 function fxR(si){const z=X.view.z;return Math.max(6,Math.min(15,0.09/mppS(si)*z))}
@@ -121,7 +126,23 @@ HK.overlay=()=>{ensure();const si=cur();let h='';luxLayer();const L=showLux?shee
   rdraft.forEach(p=>{const s=X.W2S(p);h+=`<circle cx="${s[0]}" cy="${s[1]}" r="4" fill="#1971c2"/>`});
   if(rdraft.length>=2){const m=mppS(si);const A=polyArea(rdraft.concat(c?[c]:[]))*m*m;const s=X.W2S(c||rdraft[rdraft.length-1]);h+=`<text x="${s[0]+12}" y="${s[1]+20}" fill="#1971c2">${fmt(A,2)} m²</text>`}}
  return h};
-HK.overlayTop=()=>{const si=cur();let h='';const r=fxR(si);const lbl=X.view.z*mppS(si)>0.0006||fxOn(si).length<60;
+
+/* ---------- remote fixture drivers / PSUs placed on the plan ---------- */
+let FDC=null,FDK='';
+function fxDrivers(){const k=JSON.stringify([S().fx,S().fxTypes,S().elec,S().lines.length,(S().power||{}).perBus,S().rooms.map(r=>[r.id,r.deck,r.name,r.pts])]);if(k===FDK&&FDC)return FDC;
+ let devs=[];try{devs=elec().devs||[]}catch(e){devs=[]}const byRef=new Map(S().fx.map(f=>[f.ref,f]));const out=[];
+ for(const d of devs){if(d.kind!=='fx'||d.integral||!/^FD/.test(d.tag))continue;const fl=d.loads.map(l=>byRef.get(l.ref)).filter(Boolean);if(!fl.length)continue;const t=ftype(fl[0].type)||{};
+  out.push({tag:d.tag,key:fl[0].id,fx:fl,sheet:fl[0].sheet,model:d.model,W:d.W,out:d.out,addr:d.addr||[],col:t.color||'#555'})}
+ FDK=k;FDC=out;return out}
+HK.fxDrvN=si=>fxDrivers().filter(d=>d.sheet===si).length;
+function fdPos(d){const e=S().fxEq&&S().fxEq[d.key];if(e&&e.sheet===d.sheet)return[e.x,e.y];const m=mppS(d.sheet);const f=d.fx[0];const o=0.45/m;return[f.x+o,f.y-o]}
+function fdText(d){const a=d.addr[0];return`${d.tag} · ${d.model.replace(/^DALI /,'').replace(' driver','')}${a?` · Bus ${a.bus} A${a.a}`:''}`}
+function fdSVG(si){if(!X.showSch)return'';let h='';const lbl=X.view.z*mppS(si)>0.0005;
+ for(const d of fxDrivers()){if(d.sheet!==si)continue;const p=X.W2S(fdPos(d));for(const f of d.fx){if(f.sheet!==si)continue;const q=X.W2S([f.x,f.y]);h+=`<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="${esc(d.col)}" stroke-width="1.4" stroke-dasharray="4 3" style="pointer-events:none"/>`}
+  h+=`<g data-fd="${esc(d.key)}" style="cursor:${X.CAN?'move':'default'}"><rect x="${p[0]-9}" y="${p[1]-6}" width="18" height="12" rx="2" fill="#fff" stroke="${esc(d.col)}" stroke-width="2"/><path d="M${p[0]-5} ${p[1]+2}l3-5 2 3 3-5" fill="none" stroke="${esc(d.col)}" stroke-width="1.5"/><title>${esc(fdText(d))} · ${fmt(d.W,1)} W · out ${esc(d.out)}</title></g>`;
+  if(lbl)h+=`<text x="${p[0]+12}" y="${p[1]+4}" fill="${esc(d.col)}" style="font-size:10px;pointer-events:none">${esc(lbl&&X.view.z*mppS(si)>0.0012?fdText(d):d.tag)}</text>`}
+ return h}
+HK.overlayTop=()=>{const si=cur();let h=fdSVG(si);const r=fxR(si);const lbl=X.view.z*mppS(si)>0.0006||fxOn(si).length<60;
  for(const f of fxOn(si)){const t=ftype(f.type)||{cat:'Other',color:'#888'};const p=X.W2S([f.x,f.y]);const a=t.cat==='Spotlight'?aimOf(f,t):null;const sel=f.id===selFx;
   h+=`<g data-fx="${esc(f.id)}" style="cursor:${X.CAN?'move':'pointer'}">${symSVG(t.cat,p[0],p[1],r,esc(t.color||'#888'),sel,a&&(+f.tilt||0)?[a[0],a[1]]:null)}<title>${esc(f.ref)} · ${esc(t.code)} · ${fmt(mountH(f),2)} m</title></g>`;
   if(lbl||sel)h+=`<text x="${p[0]+r+3}" y="${p[1]-r+2}" fill="${esc(t.color||'#555')}" style="font-size:10px">${esc(f.ref)}</text>`}
@@ -133,6 +154,8 @@ HK.cands=()=>{const si=cur();const o=[];for(const r of roomsOn(si))o.push(...r.p
 function hitFx(s){const si=cur();const r=fxR(si)+4;let best=null,bd=r;for(const f of fxOn(si)){const p=X.W2S([f.x,f.y]);const d=Math.hypot(p[0]-s[0],p[1]-s[1]);if(d<bd){bd=d;best=f}}return best}
 function hitRoomEdge(s){for(const r of roomsOn(cur())){const P=r.pts.map(X.W2S);if(P.length>2&&edgeDist(s,P)<8)return r}return null}
 HK.down=(ev,w,s,t,tool)=>{ensure();if(!X.CAN)return null;
+ const de=t.closest&&t.closest('[data-fd]');if(de&&tool==='sel'){const d=fxDrivers().find(x=>x.key===de.dataset.fd);if(!d)return null;X.snapshot();const p0=fdPos(d);const off=[w[0]-p0[0],w[1]-p0[1]];
+  return{k:'ext',moved:false,move:(w2)=>{S().fxEq[d.key]={sheet:d.sheet,x:w2[0]-off[0],y:w2[1]-off[1]}},up:mv=>{if(!mv)X.toast(fdText(d)+' · '+fmt(d.W,1)+' W. Drag it to where the driver will be installed.')}}}
  const fe=t.closest&&t.closest('[data-fx]');if(fe&&(tool==='sel'||tool==='fix')){const f=S().fx.find(x=>x.id===fe.dataset.fx);if(!f)return null;X.snapshot();const off=[w[0]-f.x,w[1]-f.y];
   return{k:'ext',moved:false,move:(w2)=>{f.x=w2[0]-off[0];f.y=w2[1]-off[1]},up:mv=>{selFx=f.id;selRoom=null;if(!mv||X.curTab()!=='fx')X.tab('fx')}}}
  if(t.dataset&&t.dataset.rv!==undefined&&tool==='sel'){const r=S().rooms.find(x=>x.id===selRoom);if(!r)return null;const i=+t.dataset.rv;X.snapshot();return{k:'ext',moved:false,move:(w2,ev2)=>{r.pts[i]=X.snap(w2,ev2)}}}
@@ -183,7 +206,7 @@ function parseDS(text,fname){const T=text.replace(/[ \t]+/g,' ');
  const cut=all('(?:cut[- ]?out|ceiling (?:hole|cut[- ]?out)|hole|recess(?:ing)?|installation hole|Ø|ø|⌀)\\D{0,18}?(\\d{2,3})(?:\\s?mm)?',20,400);
  const ma=all('(\\d{3,4})\\s?mA',100,2100);const wpm=all('(\\d+(?:[.,]\\d+)?)\\s?W\\s?\\/\\s?m',0.5,60);const lmpm=all('(\\d{2,5})\\s?lm\\s?\\/\\s?m',20,8000);
  const lower=(T+' '+fname).toLowerCase();let cat='Downlight';
- if(/strip|tape|flex(?:ible)? led|neon|\bcob\b.*\/m|per met(?:er|re)/.test(lower)&&(wpm.length||lmpm.length))cat='LED strip';else if(/pendant|suspension|suspended/.test(lower))cat='Pendant';else if(/step|marker|stair/.test(lower))cat='Step light';else if(/in-?ground|uplight|up-light|recessed floor/.test(lower))cat='Uplight';else if(/wall (?:light|lamp|washer|mounted)|sconce/.test(lower))cat='Wall light';else if(/\bspot|adjustable|track|gimbal|tiltable/.test(lower))cat='Spotlight';else if(/linear|profile/.test(lower))cat='Linear';
+ if(/strip|tape|flex(?:ible)? led|neon|\bcob\b.*\/m|per met(?:er|re)/.test(lower)&&(wpm.length||lmpm.length))cat='LED strip';else if(/floor lamp|floor-standing|floor standing|standard lamp/.test(lower))cat='Floor lamp';else if(/table lamp|desk lamp|table light|desk light/.test(lower))cat='Table / desk lamp';else if(/pendant|suspension|suspended/.test(lower))cat='Pendant';else if(/step|marker|stair/.test(lower))cat='Step light';else if(/in-?ground|uplight|up-light|recessed floor/.test(lower))cat='Uplight';else if(/wall (?:light|lamp|washer|mounted)|sconce/.test(lower))cat='Wall light';else if(/\bspot|adjustable|track|gimbal|tiltable/.test(lower))cat='Spotlight';else if(/linear|profile/.test(lower))cat='Linear';
  const ctrl=/rgbw|rgb/.test(lower)?'DALI DT8 RGBW':(/dt8|tunable|tunable white|\btw\b|dim to warm/.test(lower)?'DALI DT8 TW':(/dali/.test(lower)?'DALI DT6':(/triac|phase|trailing|leading/.test(lower)?'Phase':'DALI DT6')));
  const drv=/remote driver|driver (?:\d{3,4}\s?mA )?remote|remote (?:dali|driver)|external driver|driver not included|driver to be ordered separately/.test(lower)?'Remote CC driver':/integral|integrated driver|built-?in driver|driver included|on-board driver|mains|230\s?v|220-240/.test(lower)?'Integral driver':(/24\s?v ?dc|24vdc|constant voltage/.test(lower)?'Remote 24 V CV':'Remote CC driver');
  const maker=BRANDS.find(b=>T.includes(b))||'';const base=fname.replace(/\.pdf$/i,'').replace(/[_]+/g,' ').replace(/\b(?:data ?sheet|tech(?:nical)? ?(?:data|sheet)|spec(?:ification)?s?|tds)\b/ig,'').replace(/\s+/g,' ').trim();
@@ -222,7 +245,7 @@ function addFromParse(P,f,ds){return new Promise(res=>{const t={id:newId(),...P.
  if(v==='ok'){readForm(t);X.change(()=>S().fxTypes.push(t));lastFx=t.id;const st=$('#dsMsg');if(st)st.textContent=`${t.code} added to the library.`}res()})})}
 async function importIES(file,target){try{const txt=await file.text();const I=parseIES(txt);const ies={va:I.va,cd:I.cd,lm:I.lm,beam:I.beam,w:I.w,name:file.name};
   if(target){X.change(()=>{target.ies=ies;if(!target.lm)target.lm=I.lm;if(!target.beam)target.beam=I.beam;if(!target.w&&I.w)target.w=I.w});X.toast(`Photometry from ${file.name} attached to ${target.code}: ${fmt(I.lm,0)} lm, ${fmt(I.beam,0)}° beam.`);return}
-  const t={id:newId(),code:(I.code||file.name.replace(/\.ies$/i,'')).slice(0,40),name:(I.name||'Fixture from IES').slice(0,70),maker:I.maker,cat:/spot|adjustable|track/i.test(I.name)?'Spotlight':(/wall/i.test(I.name)?'Wall light':(/pendant/i.test(I.name)?'Pendant':(/step|marker/i.test(I.name)?'Step light':(/down|recess/i.test(I.name)||I.beam>=30?'Downlight':'Spotlight')))),area:'Interior',w:I.w||'',lm:I.lm,cct:3000,cri:'',beam:I.beam,ip:'',cut:'',ctrl:'DALI DT6',drv:'Remote CC driver',ma:'',color:'#e8a33d',ies};
+  const t={id:newId(),code:(I.code||file.name.replace(/\.ies$/i,'')).slice(0,40),name:(I.name||'Fixture from IES').slice(0,70),maker:I.maker,cat:/floor lamp|floor.standing/i.test(I.name)?'Floor lamp':/table lamp|desk lamp/i.test(I.name)?'Table / desk lamp':/spot|adjustable|track/i.test(I.name)?'Spotlight':(/wall/i.test(I.name)?'Wall light':(/pendant/i.test(I.name)?'Pendant':(/step|marker/i.test(I.name)?'Step light':(/down|recess/i.test(I.name)||I.beam>=30?'Downlight':'Spotlight')))),area:'Interior',w:I.w||'',lm:I.lm,cct:3000,cri:'',beam:I.beam,ip:'',cut:'',ctrl:'DALI DT6',drv:'Remote CC driver',ma:'',color:'#e8a33d',ies};
   X.dialog(typeForm(t,'New fixture from '+file.name,`Photometry read from the IES file: ${fmt(I.lm,0)} lm, ${fmt(I.beam,0)}° beam${I.nh>1?', '+I.nh+' planes averaged':''}. Add the rest from the datasheet.`),v=>{if(v==='ok'){readForm(t);X.change(()=>S().fxTypes.push(t));lastFx=t.id}})}
  catch(e){X.toast('Could not read '+file.name+': '+(e.message||e))}}
 
@@ -414,9 +437,11 @@ function addStrip3D(L){const si=V.si,m=mppS(si),[cx,cz]=V.c;const lt=X.typ(L.typ
 function addFx3D(f){const si=V.si,m=mppS(si),[cx,cz]=V.c;const t=ftype(f.type);if(!t)return;const h=mountH(f);const g=new T.Group();g.position.set(f.x*m-cx,h,f.y*m-cz);
  const rgb=rgbK(cctOf(t));const mx=Math.max(...rgb);const col=new T.Color(rgb[0]/mx,rgb[1]/mx,rgb[2]/mx);const sel=f.id===V.sel;
  const lk='fx:'+t.id;const body=t.cat==='Wall light'?new T.Mesh(new T.BoxGeometry(0.12,0.22,0.06),new T.MeshBasicMaterial({color:sel?0xff4f00:col})):new T.Mesh(new T.CylinderGeometry(0.05,0.05,0.03,24),new T.MeshBasicMaterial({color:sel?0xff4f00:col}));body.userData.lk=lk;if(!sel)body.userData.emit=col.clone();g.add(body);
+ const lamp=t.cat==='Floor lamp'?1:t.cat==='Table / desk lamp'?2:0;if(lamp){body.visible=false;const sh=lamp===1?[0.17,0.22,0.28]:[0.11,0.15,0.18];const shade=new T.Mesh(new T.CylinderGeometry(sh[0],sh[1],sh[2],28,1,true),new T.MeshBasicMaterial({color:sel?0xff4f00:col,side:T.DoubleSide}));shade.userData.lk=lk;if(!sel)shade.userData.emit=col.clone();g.add(shade);
+  const pl=lamp===1?h:0.42;const pole=new T.Mesh(new T.CylinderGeometry(0.012,0.012,pl,8),new T.MeshBasicMaterial({color:0x2b2b2b}));pole.position.y=-pl/2-sh[2]/2;g.add(pole);const base=new T.Mesh(new T.CylinderGeometry(lamp===1?0.16:0.08,lamp===1?0.16:0.08,0.02,24),new T.MeshBasicMaterial({color:0x2b2b2b}));base.position.y=-pl-sh[2]/2;g.add(base)}
  const hit=new T.Mesh(new T.SphereGeometry(0.2,12,8),new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));hit.userData.fid=f.id;g.add(hit);V.pick.push(hit);
  if(sel){const ring=new T.Mesh(new T.TorusGeometry(0.13,0.012,8,32),new T.MeshBasicMaterial({color:0xff4f00}));ring.rotation.x=Math.PI/2;g.add(ring)}
- if(V.cones){const lobes=t.cat==='Wall light'?[[0,0,1],[0,0,-1]]:[aimOf(f,t)];const beam=Math.min(120,Math.max(6,+t.beam||60));const ceil=ceilAt(si,[f.x,f.y]);
+ if(V.cones&&!lamp){const lobes=t.cat==='Wall light'?[[0,0,1],[0,0,-1]]:[aimOf(f,t)];const beam=Math.min(120,Math.max(6,+t.beam||60));const ceil=ceilAt(si,[f.x,f.y]);
   for(const a of lobes){const dir=new T.Vector3(a[0],a[2],a[1]).normalize();const len=Math.min(8,a[2]<-0.05?h/(-a[2]):(a[2]>0.05?Math.max(0.2,(ceil-h)/a[2]):3));const rad=len*Math.tan(beam/2*RAD);
    const cone=new T.Mesh(new T.ConeGeometry(rad,len,36,1,true),new T.MeshBasicMaterial({color:col,transparent:true,opacity:Math.min(.09,.015+(+t.lm||500)/16000)*glowK(),blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}));
    cone.position.y=-len/2;cone.userData.lk=lk;const holder=new T.Group();holder.add(cone);holder.quaternion.setFromUnitVectors(new T.Vector3(0,-1,0),dir);g.add(holder)}}
@@ -720,7 +745,10 @@ HK.pdfSheet=(p,s,inv,o)=>{if(!o.XO.fxd)return;ensure();const{rgb}=PDFLib;const D
   p.drawText(X.asc(`${r.name} - ceiling ${fmt(+r.ceil||2.4,2)} m${st?' - '+fmt(st.avg,0)+' lx avg':''}`),{x:x0+o.fs*.4,y:y1-o.fs*1.3,size:o.fs*.9,font:o.B,color:blue})}
  const m=mppS(s);for(const f of fxOn(s)){const t=ftype(f.type);if(!t||!locOK(t,o.XO))continue;const q=D([f.x,f.y]);const r=Math.max(o.lw*2.2,0.09/m*Math.hypot(inv[0],inv[1]));const c=X.hex(t.color);
   p.drawCircle({x:q[0],y:q[1],size:r,color:rgb(1,1,1),borderColor:c,borderWidth:o.lw*.6});if(t.cat==='Downlight'||t.cat==='Pendant'){const k=r*.7;p.drawLine({start:{x:q[0]-k,y:q[1]-k},end:{x:q[0]+k,y:q[1]+k},thickness:o.lw*.5,color:c});p.drawLine({start:{x:q[0]-k,y:q[1]+k},end:{x:q[0]+k,y:q[1]-k},thickness:o.lw*.5,color:c})}else p.drawCircle({x:q[0],y:q[1],size:r*.35,color:c});
-  p.drawText(X.asc(f.ref),{x:q[0]+r*1.2,y:q[1]+r*.4,size:o.fs*.75,font:o.F,color:c})}};
+  p.drawText(X.asc(f.ref),{x:q[0]+r*1.2,y:q[1]+r*.4,size:o.fs*.75,font:o.F,color:c})}
+ if(o.XO.sch)for(const d of fxDrivers()){if(d.sheet!==s)continue;const c=X.hex(d.col);const P=D(fdPos(d));for(const f of d.fx){if(f.sheet!==s)continue;const q=D([f.x,f.y]);p.drawLine({start:{x:P[0],y:P[1]},end:{x:q[0],y:q[1]},thickness:o.lw*.45,color:c,dashArray:[o.lw*2.5,o.lw*1.8]})}
+  const bw=o.fs*1.5,bh=o.fs*.95;p.drawRectangle({x:P[0]-bw/2,y:P[1]-bh/2,width:bw,height:bh,color:rgb(1,1,1),borderColor:c,borderWidth:o.lw*.7});p.drawText(X.asc(d.tag),{x:P[0]-bw/2+o.fs*.15,y:P[1]-o.fs*.28,size:o.fs*.62,font:o.B,color:c});
+  p.drawText(X.asc(fdText(d).replace(d.tag+' · ','')+' - '+fmt(d.W,1)+' W'),{x:P[0]+bw/2+o.fs*.3,y:P[1]-o.fs*.3,size:o.fs*.62,font:o.F,color:c})}};
 HK.pdfTables=({newP,row,B,F,XO})=>{ensure();
  if(XO.fxs&&S().fx.length){newP('Light fixture schedule');const xs=[36,110,300,380,420,465,510,555,605,655];row(['Type','Description','Maker','Qty','W each','Total W','lm','CCT','Beam','Control / driver'],xs,B);
   for(const r of typeRows(XO).filter(r=>r.Qty))row([r.Code,r.Description,r.Maker,String(r.Qty),fmt(r['Power (W)'],1),fmt(r['Total W'],0),fmt(r['Lumens (lm)'],0),r['CCT (K)']+' K',(r['Beam (°)']||'')+' deg',r.Control+' / '+String(r.Driver).replace(' driver','')],xs);
