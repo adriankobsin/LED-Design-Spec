@@ -369,30 +369,27 @@ async function build3D(first){const si=V.si,m=mppS(si);const R=region3D();V.R=R;
  {const st=$('#c3s');if(st)st.textContent='Calculating light…';else{const h=$('#c3h');if(h)h.textContent='Calculating light…'}}await new Promise(r=>setTimeout(r,30));
  if(V.scene)V.scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}});
  const scene=new T.Scene();V.scene=scene;V.k0=glowK();const srcs=sources(si);const rooms=roomsOn(si);const inds=new Map(rooms.map(r=>[r.id,indirect(r,srcs)]));const mf=+S().lux.mf||.8;const o=[0,0,0,0];
+ if(!V.lev)V.lev={};const gm=new Map();for(const s2 of srcs){const key=s2.f?'fx:'+s2.f.type:'st:'+s2.strip.type;if(!gm.has(key))gm.set(key,[]);gm.get(key).push(s2)}
+ const GR=[...gm.entries()].map(([key,ss])=>({key,srcs:ss,inds:new Map(rooms.map(r=>[r.id,indirect(r,ss)]))}));V.groups=GR.map(g=>{const t=g.key.startsWith('fx:')?ftype(g.key.slice(3)):X.typ(g.key.slice(3));return{key:g.key,label:t?(t.code||'?'):'?',kind:g.key.startsWith('fx:')?((t&&t.cat)||'Fixture'):'LED strip',n:new Set(g.srcs.map(q=>q.f?q.f.id:q.strip.id)).size,col:t?(t.color||'#888'):'#888'}});
+ const mkBake=(N,pt)=>{const parts=GR.map(g=>{const E=new Float32Array(N),RGB=new Float32Array(N*3);for(let k=0;k<N;k++){const q=pt(k);evalPt(q[0],q[1],q[2],q[3],q[4],q[5],g.srcs,o);const ind=q[6]?g.inds.get(q[6].id):null;const ie=ind?ind.E:0;
+   E[k]=(o[0]+ie)*mf;RGB[k*3]=(o[1]+ie*(ind?ind.rgb[0]:1))*mf;RGB[k*3+1]=(o[2]+ie*(ind?ind.rgb[1]:1))*mf;RGB[k*3+2]=(o[3]+ie*(ind?ind.rgb[2]:1))*mf}return{key:g.key,E,RGB}});const b={N,parts,E:new Float32Array(N),RGB:new Float32Array(N*3)};compose(b);return b};
  const bk=JSON.stringify([si,R.x0,R.y0,R.x1,R.y1]);if(!V.base||V.base.key!==bk)V.base={key:bk,cv:await renderBase(R)};
- const cell=Math.max(0.03,Math.sqrt(wm*hm/70000));const gx=Math.max(2,Math.round(wm/cell)),gy=Math.max(2,Math.round(hm/cell));const FE=new Float32Array(gx*gy),FR=new Float32Array(gx*gy*3);
- for(let j=0;j<gy;j++)for(let i=0;i<gx;i++){const px=R.x0*m+(i+.5)*wm/gx,py=R.y0*m+(j+.5)*hm/gy;evalPt(px,py,0,0,0,1,srcs,o);const rr=rooms.find(r=>inPoly([px/m,py/m],r.pts));const ind=rr?inds.get(rr.id):null;const ie=ind?ind.E:0;const k=j*gx+i;
-  FE[k]=(o[0]+ie)*mf;FR[k*3]=(o[1]+ie*(ind?ind.rgb[0]:1))*mf;FR[k*3+1]=(o[2]+ie*(ind?ind.rgb[1]:1))*mf;FR[k*3+2]=(o[3]+ie*(ind?ind.rgb[2]:1))*mf}
- V.floor={gx,gy,E:FE,RGB:FR};
+ const cell=Math.max(0.03,Math.sqrt(wm*hm/70000));const gx=Math.max(2,Math.round(wm/cell)),gy=Math.max(2,Math.round(hm/cell));const fb=mkBake(gx*gy,k=>{const i=k%gx,j=(k-i)/gx;const px=R.x0*m+(i+.5)*wm/gx,py=R.y0*m+(j+.5)*hm/gy;return[px,py,0,0,0,1,rooms.find(r=>inPoly([px/m,py/m],r.pts))||null]});
+ V.floor=Object.assign(fb,{gx,gy});V.bakes=[fb];
  const floor=new T.Mesh(new T.PlaneGeometry(wm,hm),new T.MeshBasicMaterial({map:floorTex()}));floor.rotation.x=-Math.PI/2;floor.userData.floor=true;scene.add(floor);V.floorMesh=floor;
  V.walls=[];V.ceils=[];
  for(const r of R.rooms){if(r.pts.length<3)continue;const H=+r.ceil||2.4;const ind=inds.get(r.id);const P=r.pts.map(p=>[p[0]*m,p[1]*m]);
   for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length];const Lw=Math.hypot(b[0]-a[0],b[1]-a[1]);if(Lw<0.05)continue;const dx=(b[0]-a[0])/Lw,dy=(b[1]-a[1])/Lw;const mid=[(a[0]+b[0])/2,(a[1]+b[1])/2];
    let n=[-dy,dx];if(!inPoly([(mid[0]+n[0]*0.05)/m,(mid[1]+n[1]*0.05)/m],r.pts))n=[dy,-dx];
-   const th=Math.atan2(n[0],n[1]);const xa=[Math.cos(th),-Math.sin(th)];const nu=Math.max(2,Math.min(180,Math.ceil(Lw/0.05))),nv=Math.max(2,Math.min(70,Math.ceil(H/0.05)));const E=new Float32Array(nu*nv),RGB=new Float32Array(nu*nv*3);
-   for(let j=0;j<nv;j++)for(let ii=0;ii<nu;ii++){const lx=(ii+.5)/nu*Lw-Lw/2,z=H-(j+.5)/nv*H;const px=mid[0]+xa[0]*lx,py=mid[1]+xa[1]*lx;evalPt(px+n[0]*0.01,py+n[1]*0.01,z,n[0],n[1],0,srcs,o);const k=j*nu+ii;
-    E[k]=(o[0]+ind.E)*mf;RGB[k*3]=(o[1]+ind.E*ind.rgb[0])*mf;RGB[k*3+1]=(o[2]+ind.E*ind.rgb[1])*mf;RGB[k*3+2]=(o[3]+ind.E*ind.rgb[2])*mf}
-   const bake={nu,nv,E,RGB};const mesh=new T.Mesh(new T.PlaneGeometry(Lw,H),new T.MeshBasicMaterial({map:wallTex(bake,V.mode,V.expo,+r.rw||.5),side:T.FrontSide}));mesh.rotation.y=th;mesh.position.set(mid[0]-cx,H/2,mid[1]-cz);mesh.userData={bake,rho:+r.rw||.5};mesh.visible=V.walls!==false&&V.showWalls!==false;scene.add(mesh);V.walls.push(mesh)}
+   const th=Math.atan2(n[0],n[1]);const xa=[Math.cos(th),-Math.sin(th)];const nu=Math.max(2,Math.min(180,Math.ceil(Lw/0.05))),nv=Math.max(2,Math.min(70,Math.ceil(H/0.05)));const bake=Object.assign(mkBake(nu*nv,k=>{const ii=k%nu,j=(k-ii)/nu;const lx=(ii+.5)/nu*Lw-Lw/2,z=H-(j+.5)/nv*H;const px=mid[0]+xa[0]*lx,py=mid[1]+xa[1]*lx;return[px+n[0]*0.01,py+n[1]*0.01,z,n[0],n[1],0,r]}),{nu,nv});V.bakes.push(bake);const mesh=new T.Mesh(new T.PlaneGeometry(Lw,H),new T.MeshBasicMaterial({map:wallTex(bake,V.mode,V.expo,+r.rw||.5),side:T.FrontSide}));mesh.rotation.y=th;mesh.position.set(mid[0]-cx,H/2,mid[1]-cz);mesh.userData={bake,rho:+r.rw||.5};mesh.visible=V.walls!==false&&V.showWalls!==false;scene.add(mesh);V.walls.push(mesh)}
   const shp=new T.Shape(P.map(p=>new T.Vector2(p[0]-cx,p[1]-cz)));const cg=new T.ShapeGeometry(shp);const[bx0,bz0,bx1,bz1]=bbox(P);const bw=Math.max(.01,bx1-bx0),bh=Math.max(.01,bz1-bz0);
   const uv=cg.attributes.uv,pos=cg.attributes.position;for(let k=0;k<pos.count;k++)uv.setXY(k,(pos.getX(k)+cx-bx0)/bw,1-(pos.getY(k)+cz-bz0)/bh);uv.needsUpdate=true;
-  const nu=Math.max(2,Math.min(240,Math.ceil(bw/0.035))),nv=Math.max(2,Math.min(240,Math.ceil(bh/0.035)));const CE=new Float32Array(nu*nv),CR=new Float32Array(nu*nv*3);
-  for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const px=bx0+(i+.5)/nu*bw,pz=bz0+(j+.5)/nv*bh;evalPt(px,pz,H-0.01,0,0,-1,srcs,o);const k=j*nu+i;CE[k]=(o[0]+ind.E)*mf;CR[k*3]=(o[1]+ind.E*ind.rgb[0])*mf;CR[k*3+1]=(o[2]+ind.E*ind.rgb[1])*mf;CR[k*3+2]=(o[3]+ind.E*ind.rgb[2])*mf}
-  const cb={nu,nv,E:CE,RGB:CR};const ceil=new T.Mesh(cg,new T.MeshBasicMaterial({map:wallTex(cb,V.mode,V.expo,+r.rc||.7),side:T.FrontSide}));
+  const nu=Math.max(2,Math.min(240,Math.ceil(bw/0.035))),nv=Math.max(2,Math.min(240,Math.ceil(bh/0.035)));const cb=Object.assign(mkBake(nu*nv,k=>{const i=k%nu,j=(k-i)/nu;return[bx0+(i+.5)/nu*bw,bz0+(j+.5)/nv*bh,H-0.01,0,0,-1,r]}),{nu,nv});V.bakes.push(cb);const ceil=new T.Mesh(cg,new T.MeshBasicMaterial({map:wallTex(cb,V.mode,V.expo,+r.rc||.7),side:T.FrontSide}));
   ceil.rotation.x=Math.PI/2;ceil.position.y=H;ceil.userData={bake:cb,rho:+r.rc||.7};scene.add(ceil);V.ceils.push(ceil)}
  V.pick=[];V.lpick=[];V.hpick=[];V.fxObj=new Map();V.lObj=new Map();const inR=(x,y)=>x>=R.x0&&x<=R.x1&&y>=R.y0&&y<=R.y1;
  for(const f of fxOn(si)){if(!inR(f.x,f.y))continue;addFx3D(f)}
  for(const L of S().lines){if(L.sheet!==si||L.pts.length<2)continue;const[a0,b0,a1,b1]=bbox(L.pts);if(a1<R.x0||a0>R.x1||b1<R.y0||b0>R.y1)continue;addStrip3D(L)}
- scene.background=new T.Color(V.mode==='fc'?0x2a2c30:0x101114);ctl3();const hh=$('#c3h');if(hh)hh.textContent='Drag to orbit · right-drag or two fingers to pan · scroll or pinch to zoom · tap a light or LED strip to edit it';render3D()}
+ scene.background=new T.Color(V.mode==='fc'?0x2a2c30:0x101114);applyLevels();ctl3();const hh=$('#c3h');if(hh)hh.textContent='Drag to orbit · right-drag or two fingers to pan · scroll or pinch to zoom · tap a light or LED strip to edit it';render3D()}
 let GRAD=null;function grads(){if(GRAD)return GRAD;const mk=f=>{const c=document.createElement('canvas');c.width=4;c.height=128;const x=c.getContext('2d');const im=x.createImageData(4,128);for(let j=0;j<128;j++){const a=f(1-j/127);for(let i=0;i<4;i++){const k=(j*4+i)*4;im.data[k]=im.data[k+1]=im.data[k+2]=255;im.data[k+3]=Math.round(255*a)}}x.putImageData(im,0,0);const t=new T.CanvasTexture(c);return t};
  GRAD={sym:mk(v=>Math.exp(-Math.pow((v-.5)*5,2))),fall:mk(v=>Math.pow(v,2.2)*Math.exp(-(1-v)*1.5))};return GRAD}
 function addStrip3D(L){const si=V.si,m=mppS(si),[cx,cz]=V.c;const lt=X.typ(L.type);const rgb=rgbK(cctOf(lt));const mx=Math.max(...rgb);const col=new T.Color(rgb[0]/mx,rgb[1]/mx,rgb[2]/mx);const sel=L.id===V.selL;
@@ -400,8 +397,8 @@ function addStrip3D(L){const si=V.si,m=mppS(si),[cx,cz]=V.c;const lt=X.typ(L.typ
  for(const pc of X.pieces(L,si)){const pts=[];if(pc.k==='A'){const n=Math.max(3,Math.ceil(Math.abs(pc.dt)*8));for(let i=0;i<=n;i++){const t0=pc.t0+pc.dt*i/n;pts.push([pc.c[0]+pc.r*Math.cos(t0),pc.c[1]+pc.r*Math.sin(t0)])}}else pts.push(pc.a,pc.b);
   for(let i=0;i<pts.length-1;i++){const m1=stripMount(L.cat,ceilAt(si,pts[i]),L),m2=stripMount(L.cat,ceilAt(si,pts[i+1]),L);const A=new T.Vector3(pts[i][0]*m-cx,m1.h,pts[i][1]*m-cz),B=new T.Vector3(pts[i+1][0]*m-cx,m2.h,pts[i+1][1]*m-cz);if(A.distanceTo(B)>1e-4){cp.add(new T.LineCurve3(A,B));segs.push([A,B,ceilAt(si,pts[i])])}}}
  if(!cp.curves.length)return;const n=Math.max(8,cp.curves.length*4);const grp=new T.Group();V.scene.add(grp);V.lObj.set(L.id,grp);
- const tube=new T.Mesh(new T.TubeGeometry(cp,n,sel?0.02:0.014,6,false),new T.MeshBasicMaterial({color:sel?0xff4f00:col}));grp.add(tube);
- const halo=new T.Mesh(new T.TubeGeometry(cp,n,0.045,8,false),new T.MeshBasicMaterial({color:col,transparent:true,opacity:Math.min(.22,.05+lmpm/4000)*glowK(),blending:T.AdditiveBlending,depthWrite:false}));grp.add(halo);
+ const lk='st:'+L.type;const tube=new T.Mesh(new T.TubeGeometry(cp,n,sel?0.02:0.014,6,false),new T.MeshBasicMaterial({color:sel?0xff4f00:col}));tube.userData.lk=lk;if(!sel)tube.userData.emit=col.clone();grp.add(tube);
+ const halo=new T.Mesh(new T.TubeGeometry(cp,n,0.045,8,false),new T.MeshBasicMaterial({color:col,transparent:true,opacity:Math.min(.22,.05+lmpm/4000)*glowK(),blending:T.AdditiveBlending,depthWrite:false}));halo.userData.lk=lk;grp.add(halo);
  const hit=new T.Mesh(new T.TubeGeometry(cp,n,0.09,6,false),new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));hit.userData.lid=L.id;grp.add(hit);V.lpick.push(hit);
  if(V.cones&&lmpm>0){const G=grads();const op=Math.min(.32,Math.max(.05,lmpm/3200))*glowK();
   for(const[A,B,ceil]of segs){const dx=B.x-A.x,dz=B.z-A.z;const Ls=Math.hypot(dx,dz);if(Ls<0.02)continue;const th=Math.atan2(-dz,dx);const mid=A.clone().add(B).multiplyScalar(.5);const h=mid.y;const cat=L.cat;
@@ -410,24 +407,29 @@ function addStrip3D(L){const si=V.si,m=mppS(si),[cx,cz]=V.c;const lt=X.typ(L.typ
     if(cat==='Low level'){const c2=new T.Mesh(new T.PlaneGeometry(Ls,Math.max(0.05,h)),mat(G.fall));c2.rotation.y=th;c2.position.set(mid.x,h/2,mid.z);grp.add(c2)}}
    else{const hc=cat==='Wall / vertical'?1.2:Math.min(h,cat==='Cabinet'?h:1.6);const c2=new T.Mesh(new T.PlaneGeometry(Ls,hc),mat(cat==='Wall / vertical'?G.sym:G.fall));c2.rotation.y=th;c2.position.set(mid.x,cat==='Wall / vertical'?h:h-hc/2,mid.z);grp.add(c2);
     const fl=new T.Mesh(new T.PlaneGeometry(Ls,0.9),mat(G.sym));fl.rotation.order='YXZ';fl.rotation.y=th;fl.rotation.x=-Math.PI/2;fl.position.set(mid.x,0.006,mid.z);fl.material.opacity=op*.6;grp.add(fl)}}}
+ grp.traverse(o=>{if(o.material&&o.material.blending===T.AdditiveBlending)o.userData.lk=lk});
  if(sel&&X.CAN)L.pts.forEach((p,i)=>{const h=stripMount(L.cat,ceilAt(si,p),L).h;const s=new T.Mesh(new T.SphereGeometry(0.07,16,10),new T.MeshBasicMaterial({color:0xffffff}));s.position.set(p[0]*m-cx,h,p[1]*m-cz);s.userData={lid:L.id,vi:i};grp.add(s);V.hpick.push(s);
   const r=new T.Mesh(new T.TorusGeometry(0.075,0.014,8,24),new T.MeshBasicMaterial({color:0xff4f00}));r.rotation.x=Math.PI/2;s.add(r)});
  if(V.labels){const p=L.pts[0];const s=textSprite(L.ref,sel?'#ff8a4c':'#ffd8a8');s.position.set(p[0]*m-cx,stripMount(L.cat,ceilAt(si,p),L).h+0.16,p[1]*m-cz);grp.add(s)}}
 function addFx3D(f){const si=V.si,m=mppS(si),[cx,cz]=V.c;const t=ftype(f.type);if(!t)return;const h=mountH(f);const g=new T.Group();g.position.set(f.x*m-cx,h,f.y*m-cz);
  const rgb=rgbK(cctOf(t));const mx=Math.max(...rgb);const col=new T.Color(rgb[0]/mx,rgb[1]/mx,rgb[2]/mx);const sel=f.id===V.sel;
- const body=t.cat==='Wall light'?new T.Mesh(new T.BoxGeometry(0.12,0.22,0.06),new T.MeshBasicMaterial({color:sel?0xff4f00:col})):new T.Mesh(new T.CylinderGeometry(0.05,0.05,0.03,24),new T.MeshBasicMaterial({color:sel?0xff4f00:col}));g.add(body);
+ const lk='fx:'+t.id;const body=t.cat==='Wall light'?new T.Mesh(new T.BoxGeometry(0.12,0.22,0.06),new T.MeshBasicMaterial({color:sel?0xff4f00:col})):new T.Mesh(new T.CylinderGeometry(0.05,0.05,0.03,24),new T.MeshBasicMaterial({color:sel?0xff4f00:col}));body.userData.lk=lk;if(!sel)body.userData.emit=col.clone();g.add(body);
  const hit=new T.Mesh(new T.SphereGeometry(0.2,12,8),new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));hit.userData.fid=f.id;g.add(hit);V.pick.push(hit);
  if(sel){const ring=new T.Mesh(new T.TorusGeometry(0.13,0.012,8,32),new T.MeshBasicMaterial({color:0xff4f00}));ring.rotation.x=Math.PI/2;g.add(ring)}
  if(V.cones){const lobes=t.cat==='Wall light'?[[0,0,1],[0,0,-1]]:[aimOf(f,t)];const beam=Math.min(120,Math.max(6,+t.beam||60));const ceil=ceilAt(si,[f.x,f.y]);
   for(const a of lobes){const dir=new T.Vector3(a[0],a[2],a[1]).normalize();const len=Math.min(8,a[2]<-0.05?h/(-a[2]):(a[2]>0.05?Math.max(0.2,(ceil-h)/a[2]):3));const rad=len*Math.tan(beam/2*RAD);
    const cone=new T.Mesh(new T.ConeGeometry(rad,len,36,1,true),new T.MeshBasicMaterial({color:col,transparent:true,opacity:Math.min(.09,.015+(+t.lm||500)/16000)*glowK(),blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}));
-   cone.position.y=-len/2;const holder=new T.Group();holder.add(cone);holder.quaternion.setFromUnitVectors(new T.Vector3(0,-1,0),dir);g.add(holder)}}
+   cone.position.y=-len/2;cone.userData.lk=lk;const holder=new T.Group();holder.add(cone);holder.quaternion.setFromUnitVectors(new T.Vector3(0,-1,0),dir);g.add(holder)}}
  if(V.labels){const s=textSprite(f.ref,sel?'#ff8a4c':'#fff');s.position.y=t.cat==='Wall light'?0.25:-0.14;g.add(s)}
  g.userData.fid=f.id;V.scene.add(g);V.fxObj.set(f.id,g)}
 window.__lx3d=()=>({V,T,X});
 function render3D(){if(V&&V.renderer&&V.scene)V.renderer.render(V.scene,V.cam)}
 function resize3D(){if(!V||!V.renderer)return;const r=$('#v3d').getBoundingClientRect();V.renderer.setSize(r.width,r.height,false);V.cam.aspect=r.width/Math.max(1,r.height);V.cam.updateProjectionMatrix();render3D()}
-function retex(){V.scene.traverse(o=>{const m=o.material;if(!m||m.blending!==T.AdditiveBlending)return;if(m.userData.base==null)m.userData.base=m.opacity/(V.k0||1);m.opacity=m.userData.base*glowK()});V.floorMesh.material.map.dispose();V.floorMesh.material.map=floorTex();V.floorMesh.material.needsUpdate=true;
+const lev=k=>{const v=V&&V.lev?V.lev[k]:undefined;return v==null?1:v};
+function compose(b){b.E.fill(0);b.RGB.fill(0);for(const p of b.parts){const w=lev(p.key);if(!w)continue;for(let i=0;i<b.N;i++){b.E[i]+=w*p.E[i];b.RGB[i*3]+=w*p.RGB[i*3];b.RGB[i*3+1]+=w*p.RGB[i*3+1];b.RGB[i*3+2]+=w*p.RGB[i*3+2]}}}
+function relight(){for(const b of V.bakes||[])compose(b);retex()}
+function applyLevels(){V.scene.traverse(o=>{const m=o.material;if(!m)return;const w=o.userData.lk?lev(o.userData.lk):1;if(o.userData.emit){m.color.copy(o.userData.emit).multiplyScalar(0.12+0.88*w);return}if(m.blending!==T.AdditiveBlending)return;if(m.userData.base==null)m.userData.base=m.opacity/(V.k0||1);m.opacity=m.userData.base*glowK()*w;o.visible=w>0.001})}
+function retex(){applyLevels();V.floorMesh.material.map.dispose();V.floorMesh.material.map=floorTex();V.floorMesh.material.needsUpdate=true;
  for(const w of V.walls.concat(V.ceils)){w.material.map.dispose();w.material.map=wallTex(w.userData.bake,V.mode,V.expo,w.userData.rho);w.material.needsUpdate=true}
  V.scene.background=new T.Color(V.mode==='fc'?0x2a2c30:0x101114);render3D()}
 function rayAt(ev){const r=V.renderer.domElement.getBoundingClientRect();const v=new T.Vector2(((ev.clientX-r.left)/r.width)*2-1,-((ev.clientY-r.top)/r.height)*2+1);const rc=new T.Raycaster();rc.setFromCamera(v,V.cam);return rc}
@@ -460,6 +462,7 @@ function ctl3(){const si=V.si;const Ls=V.selL&&S().lines.find(x=>x.id===V.selL);
  <div class="row2"><button data-m="render" class="${V.mode==='render'?'on':''}">Rendered</button><button data-m="fc" class="${V.mode==='fc'?'on':''}">False colour lux</button></div>
  ${V.mode==='render'?`<label>Exposure <input type="range" id="c3e" min="-4" max="3" step="0.25" value="${V.ev||0}"><span id="c3ev" style="min-width:44px;text-align:right;font-variant-numeric:tabular-nums">${(V.ev>0?"+":"")+(V.ev||0)} EV</span></label><div class="note" style="margin-top:-2px">0 EV = a camera set for 300 lx. Lower to see dim scenes as the eye would at night.</div><label style="display:none"></label>`:`<div class="luxleg" style="position:static;background:none;color:inherit;padding:0">${legendHTML()}</div>`}
  <label class="ck"><input type="checkbox" id="c3c"${V.cones?' checked':''}> Light beams</label><label class="ck"><input type="checkbox" id="c3w"${V.showWalls!==false?' checked':''}> Walls and ceilings</label><label class="ck"><input type="checkbox" id="c3l"${V.labels?' checked':''}> Labels</label>
+ <h3 style="margin-top:6px">Lights in this view</h3>${(V.groups||[]).length?`<div class="row2" style="margin:0"><button id="c3all" class="sm">All on</button><button id="c3none" class="sm">All off</button></div>${V.groups.map(g=>{const l=lev(g.key);return`<div class="lvl" style="display:grid;grid-template-columns:auto 1fr auto;gap:2px 8px;align-items:center;margin:2px 0"><label class="ck" style="margin:0"><input type="checkbox" data-lon="${esc(g.key)}"${l>0?' checked':''}><span class="sw" style="background:${esc(g.col)}"></span></label><div style="min-width:0"><b>${esc(g.label)}</b> <span class="sub">${esc(g.kind)}${g.n?' · '+g.n:''}</span></div><span class="sub" data-lpct="${esc(g.key)}" style="font-variant-numeric:tabular-nums">${Math.round(l*100)}%</span><input type="range" data-lv="${esc(g.key)}" min="0" max="100" step="1" value="${Math.round(l*100)}" style="grid-column:1/-1;min-height:20px"></div>`}).join('')}<div class="note">Scene preview only: room lux results stay at full output.</div>`:'<div class="note">No lights on this sheet yet.</div>'}
  ${stats}
  ${f&&t?`<h3 style="margin-top:6px">${esc(f.ref)} · ${esc(t.code)}</h3><div class="sub">${esc(t.cat)} · ${fmt(+t.w||0,1)} W · ${fmt(+t.lm||0,0)} lm · ${esc(cctOf(t))} K · ${esc(t.beam)}°</div>
   <div class="fld"><label for="c3h_">Height m</label><input id="c3h_" type="number" step="0.05" min="0" value="${esc(f.h??'')}" placeholder="auto ${fmt(autoH(f),2)}"${dis}><label for="c3t">Tilt °</label><input id="c3t" type="number" step="5" min="0" max="90" value="${esc(f.tilt||0)}"${dis}><label for="c3o">Aim °</label><input id="c3o" type="number" step="15" value="${esc(f.rot||0)}"${dis}><label for="c3ty">Type</label><select id="c3ty"${dis}>${fxTypeOpts(f.type)}</select></div>
@@ -484,6 +487,10 @@ function ctl3(){const si=V.si;const Ls=V.selL&&S().lines.find(x=>x.id===V.selL);
  if(Ls&&X.CAN){q('#c3lt').onchange=e=>upd(()=>{Ls.type=e.target.value});q('#c3lc').onchange=e=>upd(()=>{Ls.cat=e.target.value});q('#c3lh').onchange=e=>upd(()=>{Ls.h3=e.target.value===''?null:+e.target.value});q('#c3lm').onchange=e=>upd(()=>{Ls.mult=Math.max(1,+e.target.value||1)});
   q('#c3ldel').onclick=()=>{const id=Ls.id;V.selL=null;upd(()=>{S().lines=S().lines.filter(x=>x.id!==id)})}}
  if(q('#c3lds'))q('#c3lds').onclick=async()=>{V.selL=null;await build3D(false)};
+ const setL=(k,v)=>{V.lev[k]=v;const pc=$('#c3 [data-lpct="'+k+'"]');if(pc)pc.textContent=Math.round(v*100)+'%';const cb=$('#c3 [data-lon="'+k+'"]');if(cb)cb.checked=v>0;const sl=$('#c3 [data-lv="'+k+'"]');if(sl&&+sl.value!==Math.round(v*100))sl.value=Math.round(v*100)};
+ $('#c3').querySelectorAll('[data-lv]').forEach(i=>i.oninput=()=>{const k=i.dataset.lv;if(+i.value>0)V['last_'+k]=+i.value/100;setL(k,+i.value/100);clearTimeout(V.lt);V.lt=setTimeout(relight,40)});
+ $('#c3').querySelectorAll('[data-lon]').forEach(i=>i.onchange=()=>{const k=i.dataset.lon;setL(k,i.checked?(V['last_'+k]||1):0);relight()});
+ if(q('#c3all'))q('#c3all').onclick=()=>{for(const g of V.groups)setL(g.key,V['last_'+g.key]||1);relight()};if(q('#c3none'))q('#c3none').onclick=()=>{for(const g of V.groups)setL(g.key,0);relight()};
  if(q('#c3ds'))q('#c3ds').onclick=async()=>{V.sel=null;await build3D(false)};
  if(q('#c3add'))q('#c3add').onclick=()=>{if(!S().fxTypes.length)return;if(!lastFx)lastFx=S().fxTypes[0].id;V.add=!V.add;ctl3();if(V.add)X.toast('Tap the floor in 3D to add '+ftype(lastFx).code)};
  q('#c3img').onclick=()=>{render3D();V.renderer.domElement.toBlob(b=>X.saveFile((X.PROJ.name||'Lighting')+' 3D.png',b),'image/png')};
