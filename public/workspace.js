@@ -81,7 +81,7 @@ function boot(){const L=LT();if(!L||!$('#rail')){setTimeout(boot,120);return}wat
  const hb=$('#bHelp');if(hb)hb.onclick=()=>{if($('#tabSel').value==='help'){openPane(BY[step].panes[0][0])}else{silent=true;L.tab('help');silent=false;head()}};
  const ld=$('#load');const q=new URL(location.href).searchParams.get('step');let saved=null;try{saved=localStorage.getItem(LS)}catch(e){}
  let first=BY[q]?q:(BY[saved]?saved:null);
- const start=()=>{const n=cnt();if(!first)first=n.dw?(n.strips?'strips':'strips'):'dw';if(!n.dw&&first!=='dw')first='dw';go(first,{auto:false});
+ const start=()=>{try{if(L.tool!=='sel')L.setTool('sel')}catch(e){}const n=cnt();if(!first)first=n.dw?(n.strips?'strips':'strips'):'dw';if(!n.dw&&first!=='dw')first='dw';go(first,{auto:false});
   setInterval(()=>{if(document.hidden)return;const c=JSON.stringify(cnt());if(c!==start.c){start.c=c;rail();cue()}},1500)};
  /* wait for the project to finish loading so the right pane opens */
  const wait=()=>{if(ld&&!ld.hidden&&!/No drawings|Add drawings/i.test(ld.textContent)){setTimeout(wait,150);return}start()};wait()}

@@ -100,10 +100,11 @@ function draw(){if(!META||!META.sheets[sheet]){ov.innerHTML='';$('#hScale').text
  for(const L of S.lines.filter(l=>l.sheet===sheet)){const t=typ(L.type),sel=L.id===selId;const d=pathD(L,sheet);
   h+=`<path d="${d}" fill="none" stroke="#fff" stroke-width="${sel?9:7}" stroke-linejoin="round" stroke-linecap="round" opacity=".85"/><path d="${d}" fill="none" stroke="${esc(t.color)}" stroke-width="${sel?5:3.5}" stroke-linejoin="round" stroke-linecap="round"/>`;
   const e=W2S(L.pts[L.pts.length-1]);h+=`<text x="${e[0]+8}" y="${e[1]+4}" fill="${esc(t.color)}">${esc(L.ref)} ${fmt(lineLen(L))} m${(+L.mult||1)!==1?' ×'+esc(L.mult):''}</text>`;
-  if(sel){const sl=segLens(L);L.pts.forEach((p,i)=>{const s=W2S(p);h+=`<rect data-v="${i}" x="${s[0]-6}" y="${s[1]-6}" width="12" height="12" fill="${i===selV?'#ff4f00':'#fff'}" stroke="#111" stroke-width="1.5" style="cursor:move"/>`;
+  if(sel){L.pts.forEach((p,i)=>{const s=W2S(p);h+=`<rect data-v="${i}" x="${s[0]-4.5}" y="${s[1]-4.5}" width="9" height="9" fill="${i===selV?'#ff4f00':'#fff'}" stroke="#111" stroke-width="1.3" style="cursor:move"/>`;
     if(i<L.pts.length-1){const q=W2S(L.pts[i+1]);let m=[(s[0]+q[0])/2,(s[1]+q[1])/2];if(L.arcs[i])m=W2S(L.arcs[i]);
      if(L.arcs[i])h+=`<circle data-m="${i}" cx="${m[0]}" cy="${m[1]}" r="7" fill="#fff" stroke="#ff4f00" stroke-width="2" style="cursor:move"/>`;
-     h+=`<text x="${m[0]+9}" y="${m[1]-8}" fill="#111">${fmt(sl[i],3)}</text>`}})}}
+     }});{const k=Math.floor((L.pts.length-1)/2);const a=W2S(L.pts[k]),b=W2S(L.pts[Math.min(k+1,L.pts.length-1)]);const c=[(a[0]+b[0])/2,(a[1]+b[1])/2];const t=`${L.ref} · ${fmt(total(L),2)} m total`;const w=t.length*7.2+16;
+     h+=`<g style="pointer-events:none"><rect x="${c[0]-w/2}" y="${c[1]-30}" width="${w}" height="22" rx="11" fill="#ff4f00"/><text x="${c[0]}" y="${c[1]-15}" text-anchor="middle" fill="#fff" style="stroke:none;font-size:13px">${esc(t)}</text></g>`}}}
  if(draft&&draft.pts.length){const L={pts:draft.pts.concat(cur?[cur]:[]),arcs:{...draft.arcs},rad:{}};if(draft.pendingMid&&cur){L.arcs[draft.pts.length-1]=draft.pendingMid}
   const d=pathD(L,sheet);h+=`<path d="${d}" fill="none" stroke="#ff4f00" stroke-width="3" stroke-dasharray="8 5"/>`;
   draft.pts.forEach(p=>{const s=W2S(p);h+=`<circle cx="${s[0]}" cy="${s[1]}" r="4" fill="#ff4f00"/>`});
@@ -263,8 +264,8 @@ function paneLine(){const el=$('#p-line');const L=S.lines.find(l=>l.id===selId);
  <label for="fCir">Circuit</label>${HK.cirSelect?HK.cirSelect(L,'fCir'):''}
  <label for="fNote">Notes</label><textarea id="fNote">${esc(L.note)}</textarea></div>
  <p class="note">Multiplier: identical runs or levels (e.g. 3 treads, 2 bar levels). Extra: vertical drops or lengths not visible on a plan.</p>
- <h2>Segments and corners</h2><table class="segs"><thead><tr><th>#</th><th class="n">Length m</th><th class="n">Bend radius at end (mm)</th></tr></thead><tbody>
- ${sl.map((v,i)=>`<tr class="${i+1===selV?'cur':''}"><td>${i+1}${L.arcs[i]?' curve':''}</td><td class="n">${fmt(v,3)}</td><td class="n">${i<sl.length-1?`<input data-r="${i+1}" type="number" min="0" step="5" value="${esc(L.rad[i+1]||'')}" placeholder="0" aria-label="Bend radius at corner ${i+1}">`:''}</td></tr>`).join('')}</tbody></table>
+ <details class="xs"><summary>Corners and segments (${L.pts.length} points) · bend radii</summary><table class="segs"><thead><tr><th>#</th><th class="n">Length m</th><th class="n">Bend radius at end (mm)</th></tr></thead><tbody>
+ ${sl.map((v,i)=>`<tr class="${i+1===selV?'cur':''}"><td>${i+1}${L.arcs[i]?' curve':''}</td><td class="n">${fmt(v,3)}</td><td class="n">${i<sl.length-1?`<input data-r="${i+1}" type="number" min="0" step="5" value="${esc(L.rad[i+1]||'')}" placeholder="0" aria-label="Bend radius at corner ${i+1}">`:''}</td></tr>`).join('')}</tbody></table></details>
  <div class="row2"><button id="bZoom">Zoom to line</button><button id="bClose">Close loop</button><button id="bDup">Duplicate</button><button id="bDesel">Done</button><button id="bDel">Delete line</button></div>`;
  const up=(k,f)=>{const e=$('#'+k);e.onchange=()=>change(()=>{L[f]=e.type==='number'?+e.value:e.value;if(f==='type'){L.area=typ(L.type).area||L.area}});};
  up('fRef','ref');up('fType','type');up('fArea','area');up('fCat','cat');up('fDeck','deck');up('fRoom','room');up('fMult','mult');up('fExtra','extra');up('fNote','note');if(HK.cirBind)HK.cirBind(L,'fCir');
