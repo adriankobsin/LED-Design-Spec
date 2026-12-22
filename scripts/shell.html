@@ -1,0 +1,84 @@
+<div class="app ws">
+<header class="bar">
+  <a class="back" href="/" title="All projects" aria-label="All projects"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+  <div class="ptitle"><h1 id="pname" title="Project name"></h1><span class="role" id="role"></span></div>
+  <select id="sheetSel" aria-label="Drawing sheet"></select>
+  <div class="tools" id="tools" role="toolbar" aria-label="Tools for this step">
+    <button id="dwAdd" data-s="dw" title="Upload more PDFs or images as new sheets"><i class="ic">＋</i>Add drawings</button>
+    <button id="dwRep" data-s="dw" title="Upload a new PDF for this sheet; lines, lights and rooms stay"><i class="ic">⟳</i>New revision</button>
+    <button id="dwEdit" data-s="dw" title="Name, deck and scale of this sheet"><i class="ic">✎</i>Sheet details</button>
+    <button id="tCal" data-s="dw" title="Tap both ends of a known dimension"><i class="ic">↔</i>Set scale</button>
+    <button id="tSel" data-s="strips fx power" title="Select and move lines, lights and points (V)"><i class="ic">➚</i>Select</button>
+    <button id="tDraw" data-s="strips" title="Tap along the strip; Finish when done (L)"><i class="ic">〰</i>Draw strip</button>
+    <button id="tArc" data-s="strips" title="The next segment bends through 3 points (A)"><i class="ic">◠</i>Curve</button>
+    <button id="tOrtho" data-s="strips" title="Keep segments at 0°, 45° or 90° (Shift)"><i class="ic">⊾</i>Straight</button>
+    <button id="tRef" data-s="strips" title="Reference runs from the imported schedule"><i class="ic">☰</i>Schedule runs</button>
+    <button id="tFx" data-s="fx" title="Downlights, spots and other fittings (D)"><i class="ic">◉</i>Place fixture</button>
+    <button id="tRoom" data-s="fx" title="Outline a room with ceiling height and finishes (R)"><i class="ic">▱</i>Draw room</button>
+    <button id="tLux" data-s="lux" title="Light levels on the plan in false colour"><i class="ic">◐</i>Lux on plan</button>
+    <button id="t3d" data-s="lux" title="Room in 3D with lights, beams and glow"><i class="ic">⬡</i>3D view</button>
+    <button id="tSch" data-s="power" title="Drivers, feed cables and DALI bus on the plan"><i class="ic">⚡</i>Drivers on plan</button>
+    <button id="tReg" data-s="power" title="Auto-place every driver next to its nearest strips"><i class="ic">⤨</i>Re-group drivers</button>
+    <button id="tEl" data-s="el" title="Single-line diagrams, one sheet per area"><i class="ic">⊞</i>Open schematics</button>
+    <button id="dwDel" data-s="dw" class="dng" title="Removes the sheet and everything drawn on it"><i class="ic">✕</i>Delete sheet</button>
+    <button id="tFit" data-s="dw strips fx lux power" title="Fit the drawing to the screen (F)"><i class="ic">⤢</i>Fit</button>
+  </div>
+  <span class="sp"></span>
+  <div class="grp"><button id="bUndo" class="ib" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button><button id="bRedo" class="ib" title="Redo (Ctrl+Y)" aria-label="Redo">↷</button><button id="bHelp" class="ib" title="How to use this step" aria-label="Help">?</button></div>
+  <div class="save"><span class="dot" id="saveDot"></span><span id="saveTxt">Saved</span><button id="bShare">Share</button><button class="pri" id="bSave">Save</button></div>
+</header>
+<div class="main">
+<nav class="rail" id="rail" aria-label="Design steps"></nav>
+
+<div class="stage" id="stage">
+  <canvas id="cv"></canvas>
+  <svg id="ov" aria-label="LED lines overlay"></svg>
+  <div class="load" id="load"><div id="loadTxt">Loading project…</div></div>
+  <div class="tipbox" id="tip"></div>
+  <div class="drawbar" id="drawBar" hidden><button class="pri" id="dFin">Finish line</button><button id="dBack">Remove last point</button><button id="dCan">Cancel</button></div>
+  <div class="toast" id="toast" hidden></div>
+  <div class="luxleg" id="luxLeg" hidden></div>
+  <div class="ovl" id="v3d" hidden></div>
+  <div class="ovl" id="vel" hidden></div>
+  <div class="hud"><span id="hScale"></span><span id="hZoom"></span><span id="hCur"></span></div>
+</div>
+
+<aside class="side">
+  <div class="wshead" id="wsHead"></div>
+  <div class="tabs vh"><label for="tabSel">Section</label><select id="tabSel" aria-label="Section">
+    <option value="line">Line details</option><option value="dw">Drawings &amp; scale</option><option value="lines">All lines</option><option value="types">Light types &amp; datasheets</option><option value="fx">Fixtures &amp; rooms</option><option value="lux">Lux &amp; 3D</option><option value="power">Power &amp; DALI</option><option value="el">Electrical schematic</option><option value="sum">Totals &amp; export</option><option value="help">How to</option></select></div>
+  <div class="panes">
+  <div class="pane" id="p-line"></div>
+  <div class="pane" id="p-dw" hidden></div>
+  <div class="pane" id="p-lines" hidden></div>
+  <div class="pane" id="p-types" hidden></div>
+  <div class="pane" id="p-fx" hidden></div>
+  <div class="pane" id="p-lux" hidden></div>
+  <div class="pane" id="p-power" hidden></div>
+  <div class="pane" id="p-el" hidden></div>
+  <div class="pane" id="p-sum" hidden></div>
+  <div class="pane" id="p-help" hidden>
+    <p class="note">The project is built in seven steps, left to right on the step bar. Each step shows only its own tools at the top and its own settings here. You can go back to any step at any time; everything updates automatically.</p>
+    <h2>1 · Drawings</h2>
+    <p class="note"><b>Add drawings</b> uploads PDFs or images as sheets. Pick the sheet in the list at the top. <b>Sheet details</b> sets its name, deck and scale; <b>Set scale</b> lets you tap two ends of a known dimension. <b>New revision</b> swaps in an updated PDF and keeps everything drawn on it.</p>
+    <h2>2 · LED strips</h2>
+    <p class="note">Choose the LED type under <b>LED types</b>, then <b>Draw strip</b> (L) and tap each corner; <b>Finish line</b>, double-click or Enter ends it. <b>Curve</b> (A) makes the next segment an arc, <b>Straight</b> (Shift) locks to 0°, 45° or 90°. With <b>Select</b> (V) drag the square handles to move corners, double-click a segment to add a corner, Delete removes the highlighted corner. Points snap to the designer's symbols; hold Alt to stop snapping.</p>
+    <h2>3 · Fixtures &amp; rooms</h2>
+    <p class="note">Import manufacturer datasheets (PDF) and .ies files under <b>Fixture types</b>. <b>Place fixture</b> (D) puts the chosen type on the plan. <b>Draw room</b> (R) outlines a room; give it a ceiling height, finishes and a target lux, then <b>Fill room</b> lays out fixtures to reach it.</p>
+    <h2>4 · Lux &amp; 3D</h2>
+    <p class="note"><b>Lux on plan</b> shows light levels in false colour. <b>3D view</b> opens the room with walls at ceiling height and every light in its own colour and beam. Drag lights to move them, switch each light type on, off or dim it, and change exposure.</p>
+    <h2>5 · Power &amp; DALI</h2>
+    <p class="note">Drivers are sized and grouped automatically by circuit and by location. <b>Drivers on plan</b> shows each driver, its feed cables and the DALI bus; tap a driver to light up the strips it feeds, drag it to its real position and the strips are reassigned. <b>Re-group drivers</b> starts the placement again.</p>
+    <h2>6 · Schematics</h2>
+    <p class="note">One A3 single-line sheet per area with legend and title block: board, breakers, cables, drivers, DALI modules and loops. Set panels, modules, breakers and cable types here. Download one sheet or all as PDF.</p>
+    <h2>7 · Export</h2>
+    <p class="note">Choose what goes into Excel or PDF: schedules, BOM, marked-up drawings with drivers and fixtures, lux results and schematics.</p>
+    <h2>Saving and sharing</h2>
+    <p class="note">Save stores the project for everyone it is shared with (Ctrl+S). Until you save, changes are kept in this browser only. Share adds people by email as viewers or editors. Alt+1 to Alt+7 jumps between steps.</p>
+  </div>
+  </div>
+  <div class="wsfoot" id="wsFoot"></div>
+</aside>
+</div>
+</div>
+<dialog id="dlg"><form method="dialog" id="dlgF"></form></dialog>

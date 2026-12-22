@@ -228,7 +228,7 @@ async function importIES(file,target){try{const txt=await file.text();const I=pa
 
 /* ---------- panes ---------- */
 function fxSym(t){return`<svg class="sym" viewBox="0 0 34 34" aria-hidden="true">${symSVG(t.cat,17,17,12,esc(t.color||'#888'),false,[0,1])}</svg>`}
-function typeShow(t){return(tyCat==='All'||tyCat===t.cat)&&(tyLoc==='All'||t.area===tyLoc)&&(!tyQ||(t.code+' '+t.name+' '+(t.maker||'')).toLowerCase().includes(tyQ.toLowerCase()))}
+function typeShow(t){return(tyCat==='All'||tyCat==='Fixtures'||tyCat===t.cat)&&(tyLoc==='All'||t.area===tyLoc)&&(!tyQ||(t.code+' '+t.name+' '+(t.maker||'')).toLowerCase().includes(tyQ.toLowerCase()))}
 HK.stripShow=t=>(tyCat==='All'||tyCat==='LED strip')&&(tyLoc==='All'||t.area===tyLoc)&&(!tyQ||(t.code+' '+t.name).toLowerCase().includes(tyQ.toLowerCase()));
 const STRIP_PRESETS=[{code:'WET-NEON-RGBW',name:'RGBW neon flex 24 V, IP68 sauna / steam rated',area:'Interior',wpm:14.4,lmpm:420,ip:'IP68',cct:'RGB + 3000 K',color:'#c2255c',ctrl:'RGBW',v:24,maxRun:5},
  {code:'EXT-NEON-RGBW',name:'RGBW neon flex 24 V IP67',area:'Exterior',wpm:14.4,lmpm:420,ip:'IP67',cct:'RGB + 3000 K',color:'#e64980',ctrl:'RGBW',v:24,maxRun:5},
@@ -237,8 +237,8 @@ const STRIP_PRESETS=[{code:'WET-NEON-RGBW',name:'RGBW neon flex 24 V, IP68 sauna
 function paneTypesFx(){ensure();const el=$('#p-types');const head=$('#tyHead'),box=$('#tyFx');if(!head||!box)return;
  {const ae=$('#tAddE');if(ae&&X.CAN&&!$('#tPre')){ae.insertAdjacentHTML('afterend',`<select id="tPre" aria-label="Add a preset LED type" style="flex:1"><option value="">Add from presets…</option>${STRIP_PRESETS.map((p,i)=>`<option value="${i}">${esc(p.code)} · ${esc(p.name)}</option>`).join('')}</select>`);
   $('#tPre').onchange=e=>{const pr=STRIP_PRESETS[+e.target.value];if(!pr)return;X.change(()=>{let n=1;while(S().types.some(t=>t.id==='T'+n))n++;S().types.push(Object.assign({},pr,{id:'T'+n,code:S().types.some(t=>t.code===pr.code)?pr.code+'-'+n:pr.code}))});X.toast(pr.code+' added to the LED types. Pick it as the LED type before drawing.')}}}
- const cats=['All','LED strip',...FXCATS];const cnt=c=>c==='All'?S().types.length+S().fxTypes.length:(c==='LED strip'?S().types.length:S().fxTypes.filter(t=>t.cat===c).length);
- head.innerHTML=`<h2 style="margin-top:0">Light types</h2><p class="note">LED strips and light fixtures in one library. Filter by kind, location or text.</p><div class="chips" role="group" aria-label="Kind">${cats.filter(c=>c==='All'||c==='LED strip'||cnt(c)).map(c=>`<button data-tc="${esc(c)}" class="${tyCat===c?'on':''}">${esc(c)} <span class="sub">${cnt(c)}</span></button>`).join('')}</div>
+ const cats=['All','LED strip','Fixtures',...FXCATS];const cnt=c=>c==='All'?S().types.length+S().fxTypes.length:(c==='LED strip'?S().types.length:c==='Fixtures'?S().fxTypes.length:S().fxTypes.filter(t=>t.cat===c).length);
+ head.innerHTML=`<h2 style="margin-top:0">Light types</h2><p class="note">LED strips and light fixtures in one library. Filter by kind, location or text.</p><div class="chips" role="group" aria-label="Kind">${cats.filter(c=>c==='All'||c==='LED strip'||c==='Fixtures'||cnt(c)).map(c=>`<button data-tc="${esc(c)}" class="${tyCat===c?'on':''}">${esc(c)} <span class="sub">${cnt(c)}</span></button>`).join('')}</div>
  <div class="fld" style="grid-template-columns:70px minmax(0,1fr)"><label for="tyLoc">Location</label><select id="tyLoc">${opts(['All','Interior','Exterior'],tyLoc)}</select><label for="tyQ">Search</label><input id="tyQ" value="${esc(tyQ)}" placeholder="code, name or maker"></div>`;
  const stripOn=tyCat==='All'||tyCat==='LED strip';let hide=false;for(const c of [...el.children]){if(c.id==='tyHead'){hide=true;continue}if(c.id==='tyFx')break;if(hide)c.hidden=!stripOn}
  const list=S().fxTypes.filter(typeShow);const fxOnly=tyCat!=='LED strip';
@@ -288,9 +288,9 @@ function paneFx(){ensure();const el=$('#p-fx');const si=cur();const f=S().fx.fin
   if($('#flGo'))$('#flGo').onclick=()=>fillRoom(r,$('#flT').value,+$('#flL').value||200,$('#flRep').checked);
   $('#rm3d').onclick=()=>open3D(r.id);if($('#rmDel'))$('#rmDel').onclick=()=>X.change(()=>{S().rooms=S().rooms.filter(x=>x.id!==r.id);selRoom=null});$('#rmDone').onclick=()=>{selRoom=null;X.draw();X.panel()};return}
  const fl=fxOn(si),rl=roomsOn(si);
- el.innerHTML=`<h2 style="margin-top:0">Next fixture</h2><p class="note">Choose <b>Lights &amp; rooms › Place a light fixture</b> (D) and tap the plan. With <b>Select</b> (V), tap a fixture to edit it or drag it to move it.</p>
+ el.innerHTML=`<h2 style="margin-top:0">Next fixture</h2><p class="note">Choose <b>Place fixture</b> (D) and tap the plan. With <b>Select</b> (V), tap a fixture to edit it or drag it to move it.</p>
  <div class="fld"><label for="nxT">Fixture type</label><select id="nxT"${dis}>${fxTypeOpts(lastFx||(S().fxTypes[0]||{}).id)}</select><label for="nxC">Ceiling here m</label><input id="nxC" type="number" step="0.05" min="1" value="${esc(S().ceil[si]||2.4)}"${dis}></div>
- <p class="note">Ceiling here: the default ceiling height on this sheet, used where no room is drawn. Draw rooms with <b>Lights &amp; rooms › Draw a room</b> (R) to give each space its own ceiling height, finishes and lux target.</p>
+ <p class="note">Ceiling here: the default ceiling height on this sheet, used where no room is drawn. Draw rooms with <b>Draw room</b> (R) to give each space its own ceiling height, finishes and lux target.</p>
  <div class="row2">${X.CAN?'<button id="nxPlace" class="pri">Place fixtures</button><button id="nxRoom">Draw a room</button>':''}</div>
  <h2>Rooms on this sheet (${rl.length})</h2>${rl.length?`<table><thead><tr><th>Room</th><th class="n">Ceiling</th><th class="n">m²</th><th class="n">Avg lx</th><th class="n">Target</th></tr></thead><tbody>${rl.map(r=>{const st=sheetLux(si).rooms[r.id];return`<tr class="pick" data-rm="${esc(r.id)}"><td>${esc(r.name)}</td><td class="n">${fmt(+r.ceil||2.4,2)}</td><td class="n">${st?fmt(st.A,1):''}</td><td class="n${st&&r.target?(st.avg>=r.target*.95?' ok':' bad'):''}">${st?fmt(st.avg,0):''}</td><td class="n">${esc(r.target||'')}</td></tr>`}).join('')}</tbody></table>`:'<div class="empty">No rooms yet.</div>'}
  <h2>Fixtures on this sheet (${fl.length})</h2>${fl.length?`<div class="scroll"><table><thead><tr><th></th><th>Ref</th><th>Type</th><th>Room</th><th class="n">Height m</th></tr></thead><tbody>${fl.slice().sort((a,b)=>a.ref.localeCompare(b.ref,undefined,{numeric:true})).map(f=>{const t=ftype(f.type)||{};const rm=roomAt(si,[f.x,f.y]);return`<tr class="pick" data-fid="${esc(f.id)}"><td><span class="sw" style="background:${esc(t.color||'#888')}"></span></td><td>${esc(f.ref)}</td><td>${esc(t.code||'?')}</td><td>${esc(rm?rm.name:'')}</td><td class="n">${fmt(mountH(f),2)}${f.h==null?' <span class="sub">auto</span>':''}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">No fixtures on this sheet yet.</div>'}`;
@@ -324,7 +324,7 @@ if($('#dwEdit')){$('#dwEdit').onclick=()=>X.editDrawing(X.sheet);$('#dwRep').onc
  if(!X.CAN){$('#dwRep').hidden=true;$('#dwDel').hidden=true;$('#dwAdd').hidden=true;$('#dwEdit').querySelector('.mt').textContent='Drawing details'}}if($('#tReg'))$('#tReg').onclick=()=>{if(!X.CAN)return;X.change(()=>{X.S.equip={}});X.toast('Drivers re-grouped: each one now feeds the strips nearest to it. Drag a driver to its real location and the strips around it follow.')};if(!X.CAN&&$('#tReg'))$('#tReg').hidden=true;
 if(!X.CAN){$('#tFx').hidden=true;$('#tRoom').hidden=true}
 HK.panel=t=>{ensure();if(t==='types')paneTypesFx();if(t==='fx')paneFx();if(t==='lux')paneLux();if(t==='el')paneEl();
- if(t==='power'){const el=$('#p-power');const n=S().fx.length;if(n){const W=S().fx.reduce((a,f)=>a+(+(ftype(f.type)||{}).w||0),0);el.insertAdjacentHTML('afterbegin',`<div class="ban">Plus ${n} light fixture${n>1?'s':''} (${fmt(W,0)} W). Their drivers, circuits and DALI addresses are under <b>Electrical schematic</b>.</div>`)}}};
+ if(t==='power'){const el=$('#p-power');const n=S().fx.length;if(n){const W=S().fx.reduce((a,f)=>a+(+(ftype(f.type)||{}).w||0),0);el.insertAdjacentHTML('afterbegin',`<div class="ban">Plus ${n} light fixture${n>1?'s':''} (${fmt(W,0)} W). Their drivers, circuits and DALI addresses are under <b>Schematics</b> (step 6).</div>`)}}};
 
 /* ---------- 3D view ---------- */
 let T=null,V=null;
@@ -737,5 +737,6 @@ HK.pdfEnd=async(doc,o)=>{if(!o.XO.el)return;X.msg('Building PDF… electrical sc
   new MutationObserver(sync).observe(p,{subtree:true,attributes:true,attributeFilter:['class']});sync()}
  document.addEventListener('click',e=>{if(!e.target.closest('.mn'))close()});window.addEventListener('resize',close);document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
  const tb=document.querySelector('.grp[role=toolbar]');if(tb)tb.addEventListener('scroll',close)})();
+X.ws={setTyCat:c=>{tyCat=c;X.panel()},get tyCat(){return tyCat},is3D:()=>!!V,isLux:()=>showLux};
 X.toolsUI();
 };

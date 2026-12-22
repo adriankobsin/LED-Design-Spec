@@ -233,7 +233,7 @@ $('#tArc').onclick=()=>{if(tool!=='draw')setTool('draw');arcNext=!arcNext;toolsU
 $('#tRef').onclick=()=>{showRef=!showRef;toolsUI();draw()};$('#tSch').onclick=()=>{showSch=!showSch;toolsUI();draw();if(showSch){setTool('sel');toast('Schematic on: drivers, feed cables and DALI bus. Drag a driver box to its real location.')}};$('#tFit').onclick=fit;$('#bUndo').onclick=doUndo;$('#bRedo').onclick=doRedo;
 $('#sheetSel').onchange=e=>openSheet(e.target.value);
 $('#tabSel').onchange=e=>tab(e.target.value);
-function tab(t){$('#tabSel').value=t;document.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!=='p-'+t);panel()}
+function tab(t){$('#tabSel').value=t;document.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!=='p-'+t);panel();document.dispatchEvent(new CustomEvent('lt:tab',{detail:t}))}
 const curTab=()=>$('#tabSel').value;
 
 /* ---------- panels ---------- */
@@ -244,7 +244,7 @@ function panel(){if(!META)return;const t=curTab();
 function paneLine(){const el=$('#p-line');const L=S.lines.find(l=>l.id===selId);
  const ban='';
  if(!L){const s=META.sheets[sheet];el.innerHTML=ban+`<div class="sub">${esc(s?s.label:'')}</div><div class="sub">${s?`${esc(s.src||'')} · page ${s.srcPage||s.page||1} · ${S.cal[s.i]?'calibrated':(s.scale?'scale 1:'+fmt(s.scale,s.scale%1?2:0):'scale not set')}${s.note?' · '+esc(s.note):''}`:'No drawing open'}</div>
-  <h2>Next line</h2><p class="note">New lines take these settings. Choose Draw › Draw LED strip (L) and click along the strip.</p>
+  <h2>Next line</h2><p class="note">New lines take these settings. Press <b>Draw strip</b> (L) and tap along the strip.</p>
   <div class="fld"><label for="nT">LED type</label><select id="nT">${typeOpts(last.type||defaultType(s))}</select><label for="nC">Category</label><select id="nC">${opts(CATS,last.cat)}</select><label for="nR">Room</label><input id="nR" value="${esc(last.room)}" placeholder="${esc(roomFromLabel(s))}"></div>
   <h2>On this sheet</h2>${sheetList()}`;
   $('#nT').onchange=e=>last.type=e.target.value;$('#nC').onchange=e=>last.cat=e.target.value;$('#nR').oninput=e=>last.room=e.target.value;bindRows(el);return}
@@ -392,11 +392,11 @@ function panePower(){const el=$('#p-power');const R=powerCalc(),PW=S.power;
  <label for="pwV">Max cable drop %</label><input id="pwV" type="number" min="1" max="10" step="0.5" value="${esc(PW.maxVd||3)}">
  <label for="pwP">Driver size</label><select id="pwP"><option value="fit"${PW.pref!=='std'?' selected':''}>Smallest that fits each driver</option><option value="std"${PW.pref==='std'?' selected':''}>One size for all drivers in a zone</option></select></div>
  <p class="note">Each LED run is kept whole on one driver when it fits. A run too long for one driver is split into equal parts so the drivers match.</p>
- <p class="note">Each zone is one DALI-controlled group. A zone is the room plus LED type unless you type a <b>DALI zone</b> name on the line (Line tab). Units are sized so no driver or PSU runs above the max loading. Lines longer than the type's max run per feed are flagged for extra feeds.</p>
+ <p class="note">Each zone is one DALI-controlled group. A zone is the room plus LED type unless you type a <b>DALI zone</b> name on the line (LED strips › Selected strip). Units are sized so no driver or PSU runs above the max loading. Lines longer than the type's max run per feed are flagged for extra feeds.</p>
  <h2>Bill of materials</h2><table><tbody>${Object.entries(R.bom).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="n">${v}</td></tr>`).join('')||'<tr><td class="sub">No lines yet</td></tr>'}</tbody></table>
  <h2>Zones</h2><div class="scroll"><table><thead><tr><th>Zone</th><th class="n">m</th><th class="n">W</th><th>Units</th><th class="n">Load</th><th>DALI</th></tr></thead><tbody>
  ${R.zones.map(z=>`<tr><td><span class="sw" style="background:${esc(z.t.color)}"></span> ${esc(z.zone)}<div class="sub">${esc(z.deck)} · ${z.lines.length} line${z.lines.length>1?'s':''} · ${esc(z.t.ctrl)} · ${fmt(z.A,1)} A</div>${z.warn.map(w=>`<div class="note" style="color:var(--acc)">${esc(w)}</div>`).join('')}</td><td class="n">${fmt(z.m,1)}</td><td class="n">${fmt(z.W,0)}</td><td>${z.units.map(u=>`${u.q} × ${esc(u.name)}`).join('<br>')}</td><td class="n">${z.load?fmt(z.load*100,0)+'%':'—'}</td><td>${esc(addrTxt(z))}</td></tr>`).join('')}</tbody></table></div>
- <h2>Drivers and circuits</h2><p class="note">Each strip is split into circuits: one per feed section (max run per feed, set per LED type) and smaller if a run is more than one unit can carry. Circuits are packed into the fewest units at the max loading, and each unit is sized to its own load. Turn on <b>Schematic › Show drivers on the drawing</b> in the toolbar to see each driver on the drawing with its cable to every feed point and the DALI bus. Each unit is auto-placed at the load centre of its circuits (shortest total cable for the current it carries); drag it to where it will really sit and cable lengths, sizes and voltage drop update. Lengths are the right-angle route ×1.1 + 0.5 m; cables are sized for the max drop above on copper.</p>
+ <h2>Drivers and circuits</h2><p class="note">Each strip is split into circuits: one per feed section (max run per feed, set per LED type) and smaller if a run is more than one unit can carry. Circuits are packed into the fewest units at the max loading, and each unit is sized to its own load. Turn on <b>Drivers on plan</b> in the toolbar to see each driver on the drawing with its cable to every feed point and the DALI bus. Each unit is auto-placed at the load centre of its circuits (shortest total cable for the current it carries); drag it to where it will really sit and cable lengths, sizes and voltage drop update. Lengths are the right-angle route ×1.1 + 0.5 m; cables are sized for the max drop above on copper.</p>
  <div class="row2"><button id="schOn">${showSch?'Hide':'Show'} schematic on drawing</button>${CAN?'<button id="schReset">Reset driver positions</button>':''}</div>
  ${(()=>{const SC=schem();if(!SC.drivers.length)return'<div class="empty">No drivers yet.</div>';const byC=new Map(SC.cables.map(c=>[c.c,c]));return`<p class="note">${SC.drivers.length} ${S.power.mode==='driver'?'drivers':'PSUs'} feeding ${SC.drivers.reduce((a,d)=>a+d.circuits.length,0)} circuits.</p>`+SC.drivers.map(d=>`<div class="sheetc"><b>${esc(d.tag)}</b> · ${esc(d.unitShort)} <span class="sub">· ${fmt(d.W,0)} W · ${fmt(d.load*100,0)}% · ${esc(d.addr.map(a=>'Bus '+a.bus+' A'+a.a).join(', '))}</span><div class="sub">${esc(d.zone.zone)} · on ${esc((META.sheets[d.sheet]||{}).label||'')}${d.moved?' · moved by you':' · auto-placed'}</div>
  <div class="scroll"><table><thead><tr><th>Circuit</th><th>Line</th><th class="n">Strip m</th><th class="n">W</th><th class="n">Cable m</th><th class="n">mm²</th><th class="n">Drop</th></tr></thead><tbody>${d.circuits.map(c=>{const cb=byC.get(c);return`<tr><td>${esc(c.id)}</td><td>${esc(c.L.ref)}${c.n>1?` <span class="sub">${c.k+1}/${c.n}</span>`:''}${c.copies>1?` <span class="sub">×${c.copy+1}</span>`:''}</td><td class="n">${fmt(c.m,2)}</td><td class="n">${fmt(c.W,0)}</td><td class="n">${cb?fmt(cb.m,1):'other sheet'}</td><td class="n">${cb?cb.mm2:''}</td><td class="n"${cb&&cb.over?' style="color:#d33"':''}>${cb?fmt(cb.vdPct,1)+'%':''}</td></tr>`}).join('')}</tbody></table></div></div>`).join('')})()}
@@ -515,6 +515,9 @@ async function exportPDF(){if(!window.PDFLib){msg('PDF library did not load.');r
  if(HK.pdfEnd)await HK.pdfEnd(doc,{F,B,XO,title,today});
  if(!doc.getPageCount()){msg('Nothing selected to export.');return}
  msg('Saving PDF…');const out=await doc.save();saveFile(PNAME()+' LED takeoff.pdf',new Blob([out],{type:'application/pdf'}))}
+function summary(){let m=0,w=0;for(const L of S.lines){const l=total(L);m+=l;const t=typ(L.type);w+=l*(+(t&&t.wpm)||0)}for(const f of S.fx||[]){const t=(S.fxTypes||[]).find(x=>x.id===f.type);w+=+(t&&t.w)||0}
+ let drv=0;try{drv=powerCalc().zones.reduce((a,z)=>a+z.drivers.length,0)}catch(e){}const decks=[...new Set((PROJ.sheets||[]).map(x=>x.deck).filter(d=>d&&d!=='All decks'))];
+ return{m:Math.round(m*10)/10,w:Math.round(w),fx:(S.fx||[]).length,rooms:(S.rooms||[]).length,drv,lines:S.lines.length,decks,at:new Date().toISOString()}}
 function totals(){const by={};for(const L of S.lines){const t=typ(L.type);const k=L.type;by[k]=by[k]||{t,n:0,m:0,area:L.area};by[k].n++;by[k].m+=total(L)}return Object.values(by).sort((a,b)=>a.t.area.localeCompare(b.t.area)||b.m-a.m)}
 function paneSum(){const el=$('#p-sum');const T=totals(),al=+S.allowance||0;const gm=T.reduce((s,x)=>s+x.m,0);
  const cat={};for(const L of S.lines){const k=L.area+' · '+L.cat;cat[k]=(cat[k]||0)+total(L)}
@@ -637,7 +640,7 @@ let sheetsChanged=false;
 function saveUI(){$('#saveDot').classList.toggle('dirty',dirty);$('#saveTxt').textContent=dirty?'Not saved':'Saved'}
 async function api(method,url,body){const r=await fetch(url,{method,headers:body?{'content-type':'application/json'}:{},body:body?JSON.stringify(body):undefined});let j=null;try{j=await r.json()}catch(e){}if(!r.ok){const e=new Error((j&&j.error)||('HTTP '+r.status));e.status=r.status;e.data=j;throw e}return j}
 async function doSave(retry){if(!CAN)return;const b=$('#bSave');b.disabled=true;$('#saveTxt').textContent='Saving…';
- try{const r=await api('PUT',`/api/projects/${PID}`,{baseVersion:BASE,state:S,sheets:PROJ.sheets});BASE=r.version;EMB_STAMP=BASE;dirty=false;sheetsChanged=false;lsSet(null);restored=false;saveUI();toast('Saved')}
+ try{S.summary=summary();}catch(e){}try{const r=await api('PUT',`/api/projects/${PID}`,{baseVersion:BASE,state:S,sheets:PROJ.sheets});BASE=r.version;EMB_STAMP=BASE;dirty=false;sheetsChanged=false;lsSet(null);restored=false;saveUI();toast('Saved')}
  catch(e){b.disabled=false;
   if(e.status===409&&e.data){const mine=!e.data.updatedBy||String(e.data.updatedBy).toLowerCase()===String(PROJ.me||'').toLowerCase();
    if(mine&&!retry){BASE=e.data.version;return doSave(true)}
@@ -663,9 +666,9 @@ $('#bShare').onclick=openShare;
 $('#pname').onclick=()=>{if(ROLE!=='owner')return;const n=prompt('Project name',PROJ.name);if(n&&n.trim()){api('PATCH',`/api/projects/${PID}`,{name:n.trim()}).then(()=>{PROJ.name=n.trim();$('#pname').textContent=PROJ.name;document.title=PROJ.name+' · LED takeoff'}).catch(e=>toast(e.message))}};
 
 /* ---------- extension bridge ---------- */
-const X={HK,editDrawing,deleteDrawing,pickReplace,get XO(){return XO},get S(){return S},set S(v){S=v},get META(){return META},get PROJ(){return PROJ},get sheet(){return sheet},get view(){return view},get tool(){return tool},get page(){return page},get CAN(){return CAN},get showSch(){return showSch},
+const X={HK,summary,editDrawing,deleteDrawing,pickReplace,get XO(){return XO},get S(){return S},set S(v){S=v},get META(){return META},get PROJ(){return PROJ},get sheet(){return sheet},get view(){return view},get tool(){return tool},get page(){return page},get CAN(){return CAN},get showSch(){return showSch},
  $,esc,fmt,opts,W2S,S2W,mpp,PT,change,snapshot,touch,draw,panel,tab,toast,dialog,setTool,toolsUI,snap,typ,lineLen,total,pieces,pointAlong,polyLenPt,powerCalc,schem,zoneOf,getFileBytes,fileBytes,saveFile,msg,asc,hex,invT,vtOf,apT,openSheet,fit,stage,cfg,PID,DECKS,CATS,undoPop:()=>undo.pop(),setDirty:()=>touch(),curTab:()=>curTab(),setCur:v=>{cur=v},getCur:()=>cur,setHover:v=>{hover=v},queue,zoomBox:(x0,y0,x1,y1)=>{const r=stage.getBoundingClientRect();const w=Math.max(20,x1-x0),h=Math.max(20,y1-y0);const z=Math.min(r.width/w,r.height/h)*0.8;view={z,x:(x0+x1)/2-r.width/2/z,y:(y0+y1)/2-r.height/2/z};queue();draw()}};
-if(window.lightingExt)window.lightingExt(X);
+if(window.lightingExt)window.lightingExt(X);window.__LT=X;
 
 /* ---------- boot ---------- */
 pdfjsLib.GlobalWorkerOptions.workerSrc='/vendor/pdf.worker.min.js';
