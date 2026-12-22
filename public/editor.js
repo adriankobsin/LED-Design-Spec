@@ -163,7 +163,7 @@ function dirtyLive(){touch();draw()}
 stage.addEventListener('pointerup',ev=>{if(ev.target.closest&&ev.target.closest('.ovl'))return;ptrs.delete(ev.pointerId);if(pinch){if(ptrs.size<2)pinch=null;return}
  const d=drag;drag=null;if(!d)return;
  if(d.k==='ext'){if(!d.moved)undo.pop();if(d.up)d.up(d.moved);panel();draw();return}
- if(d.k==='v'||d.k==='m'||d.k==='eq'){if(!d.moved)undo.pop();panel();draw();return}
+ if(d.k==='v'||d.k==='m'||d.k==='eq'){if(!d.moved){undo.pop();selDrv=selDrv===d.id?null:d.id;const dv=selDrv&&SCH&&SCH.drivers.find(x=>x.id===selDrv);if(dv)toast(`${dv.tag} · ${dv.unitShort}: its ${dv.circuits.length} LED circuit${dv.circuits.length===1?'':'s'} are highlighted. Tap the driver again or the plan to clear.`)}panel();draw();return}
  if(d.moved||d.btn===2)return;
  const s=local(ev),w=S2W(s),now=Date.now(),dbl=now-lastTap<320;lastTap=now;
  if(tool==='draw'){
@@ -174,6 +174,7 @@ stage.addEventListener('pointerup',ev=>{if(ev.target.closest&&ev.target.closest(
   if(draft.pendingMid){draft.arcs[draft.pts.length-1]=draft.pendingMid;draft.pendingMid=null;arcNext=false;toolsUI()}
   draft.pts.push(p);draw();return}
  if(tool==='cal'){const p=snap(w,ev);calPts=(calPts||[]).concat([p]);if(calPts.length===2)askCal();draw();return}
+ if(selDrv){selDrv=null;draw()}
  if(HK.tap&&HK.tap(tool,w,ev,s,dbl))return;
  if(tool==='sel'){
   const hit=pick(s);
@@ -364,7 +365,7 @@ function worldPath(L){const pcs=pieces(L,L.sheet);let d='',first=true;for(const 
 const asc=s=>String(s??'').replace(/[×·–—]/g,m=>({'×':'x','·':'-','–':'-','—':'-'}[m])).replace(/[^\x20-\x7E]/g,'');
 const hex=c=>{const m=/^#?([0-9a-f]{6})$/i.exec(c||'');const n=m?parseInt(m[1],16):0xff4f00;return PDFLib.rgb((n>>16&255)/255,(n>>8&255)/255,(n&255)/255)};
 /* ---------- schematic: drivers / PSUs, feed cables, DALI bus ---------- */
-let showSch=false,SCH=null;
+let showSch=false,SCH=null,selDrv=null;
 const CABLES=[0.75,1,1.5,2.5,4,6,10];
 function cableFor(lenM,amps,V){const maxVd=(+((S.power||{}).maxVd)||3)/100*V;for(const a of CABLES){const vd=2*lenM*amps*0.0175/a;if(vd<=maxVd)return{a,vd}}const a=CABLES[CABLES.length-1];return{a,vd:2*lenM*amps*0.0175/a,over:true}}
 function wmedian(vals){const s=vals.slice().sort((a,b)=>a.v-b.v);const half=s.reduce((t,x)=>t+x.w,0)/2;let acc=0;for(const x of s){acc+=x.w;if(acc>=half)return x.v}return s.length?s[s.length-1].v:0}
@@ -385,15 +386,18 @@ function schem(){const R=powerCalc();const PW=S.power;const out={drivers:[],cabl
  const byBus={};for(const d of out.drivers)for(const a of d.addr)(byBus[a.bus]=byBus[a.bus]||[]).push({d,a});
  for(const[b,ds]of Object.entries(byBus)){ds.sort((x,y)=>x.a.a-y.a.a);for(let i=1;i<ds.length;i++){const a=ds[i-1].d,c=ds[i].d;if(a!==c&&a.sheet===c.sheet)out.bus.push({sheet:a.sheet,bus:+b,a,c})}}
  return out}
-function schemSVG(){if(!showSch)return'';SCH=schem();let h='';const Z=view.z;
- for(const c of SCH.cables){if(c.sheet!==sheet)continue;const p=c.route.map(W2S);const col=c.over?'#d33':'#5b5bd6';
-  h+=`<polyline points="${p.map(q=>q.join(',')).join(' ')}" fill="none" stroke="#fff" stroke-width="4" opacity=".8"/><polyline points="${p.map(q=>q.join(',')).join(' ')}" fill="none" stroke="${col}" stroke-width="1.6" stroke-dasharray="6 3"><title>${esc(c.c.id)} · ${esc(c.d.tag)} → ${esc(c.L.ref)}${c.c.n>1?' section '+(c.c.k+1)+'/'+c.c.n:''}${c.c.copies>1?' copy '+(c.c.copy+1)+'/'+c.c.copies:''} · ${fmt(c.c.m,2)} m strip, ${fmt(c.c.W,0)} W: ${fmt(c.m,1)} m, ${fmt(c.amps,1)} A, ${c.mm2} mm², ${fmt(c.vdPct,1)}% drop</title></polyline><circle cx="${p[2][0]}" cy="${p[2][1]}" r="4" fill="${col}"/>${c.c.copy===0?`<text x="${p[2][0]+5}" y="${p[2][1]-5}" fill="${col}" style="font-size:10px">${esc(c.c.id)}</text>`:''}`;
+function schemSVG(){if(!showSch)return'';SCH=schem();let h='';const Z=view.z;const SEL=selDrv&&SCH.drivers.find(x=>x.id===selDrv);if(selDrv&&!SEL)selDrv=null;
+ if(SEL)for(const c of SEL.circuits){const L=c.L;if(L.sheet!==sheet||L.pts.length<2)continue;let tot=0;for(let i=0;i<L.pts.length-1;i++)tot+=len(sub(L.pts[i+1],L.pts[i]));const a=tot*c.k/c.n,b=tot*(c.k+1)/c.n;const P=[pointAlong(L,a)];let acc=0;
+  for(let i=0;i<L.pts.length-1;i++){acc+=len(sub(L.pts[i+1],L.pts[i]));if(acc>a&&acc<b)P.push(L.pts[i+1])}P.push(pointAlong(L,b));const q=P.map(W2S).map(v=>v.join(',')).join(' ');
+  h+=`<polyline points="${q}" fill="none" stroke="#ffb400" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" opacity=".35" style="pointer-events:none"><animate attributeName="opacity" values=".15;.55;.15" dur="1.4s" repeatCount="indefinite"/></polyline><polyline points="${q}" fill="none" stroke="#ff4f00" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".9" style="pointer-events:none"/>`}
+ for(const c of SCH.cables){if(c.sheet!==sheet)continue;const p=c.route.map(W2S);const col=c.over?'#d33':(SEL&&c.d===SEL?'#ff4f00':'#5b5bd6');const dim=SEL&&c.d!==SEL;if(dim)h+='<g opacity=".22">';
+  h+=`<polyline points="${p.map(q=>q.join(',')).join(' ')}" fill="none" stroke="#fff" stroke-width="4" opacity=".8"/><polyline points="${p.map(q=>q.join(',')).join(' ')}" fill="none" stroke="${col}" stroke-width="1.6" stroke-dasharray="6 3"><title>${esc(c.c.id)} · ${esc(c.d.tag)} → ${esc(c.L.ref)}${c.c.n>1?' section '+(c.c.k+1)+'/'+c.c.n:''}${c.c.copies>1?' copy '+(c.c.copy+1)+'/'+c.c.copies:''} · ${fmt(c.c.m,2)} m strip, ${fmt(c.c.W,0)} W: ${fmt(c.m,1)} m, ${fmt(c.amps,1)} A, ${c.mm2} mm², ${fmt(c.vdPct,1)}% drop</title></polyline><g style="pointer-events:none"><circle cx="${p[2][0]}" cy="${p[2][1]}" r="7" fill="#fff" stroke="${col}" stroke-width="2"/><line x1="${p[2][0]-4.5}" y1="${p[2][1]-4.5}" x2="${p[2][0]+4.5}" y2="${p[2][1]+4.5}" stroke="${col}" stroke-width="2"/><line x1="${p[2][0]-4.5}" y1="${p[2][1]+4.5}" x2="${p[2][0]+4.5}" y2="${p[2][1]-4.5}" stroke="${col}" stroke-width="2"/></g>${c.c.copy===0?`<text x="${p[2][0]+9}" y="${p[2][1]-7}" fill="${col}" style="font-size:10px;font-weight:600">${esc(c.c.id)} ← ${esc(c.d.tag)}</text>`:''}`;
   if(c.c.n>1&&c.c.k<c.c.n-1&&c.c.copy===0){const q=W2S(c.c.fp2);h+=`<line x1="${q[0]-6}" y1="${q[1]-6}" x2="${q[0]+6}" y2="${q[1]+6}" stroke="${col}" stroke-width="2"/>`}
-  const mx=(p[0][0]+p[1][0])/2;if(Math.abs(p[1][0]-p[0][0])>160)h+=`<text x="${mx}" y="${p[0][1]-4}" fill="${col}" style="font-size:10px">${fmt(c.m,1)} m · ${c.mm2} mm²</text>`}
+  const mx=(p[0][0]+p[1][0])/2;if(Math.abs(p[1][0]-p[0][0])>160)h+=`<text x="${mx}" y="${p[0][1]-4}" fill="${col}" style="font-size:10px">${fmt(c.m,1)} m · ${c.mm2} mm²</text>`;if(dim)h+='</g>'}
  for(const b of SCH.bus){if(b.sheet!==sheet)continue;const a=W2S([b.a.x,b.a.y]),c=W2S([b.c.x,b.c.y]);h+=`<polyline points="${a[0]},${a[1]+20} ${a[0]},${c[1]+20} ${c[0]},${c[1]+20}" fill="none" stroke="#9b30d9" stroke-width="1.6" stroke-dasharray="2 3"><title>DALI bus ${b.bus}</title></polyline>`}
  for(const o of SCH.off){if(o.L.sheet!==sheet)continue;const p=W2S(o.p);h+=`<text x="${p[0]+6}" y="${p[1]+14}" fill="#5b5bd6" style="font-size:10px">${esc(o.c.id)} → ${esc(o.d.tag)} on ${esc((META.sheets[o.d.sheet]||{}).label||'')}</text>`}
  for(const d of SCH.drivers){if(d.sheet!==sheet)continue;const p=W2S([d.x,d.y]);const l1=`${d.tag} · ${d.unitShort}`;const l2=`${fmt(d.W,0)} W · ${fmt(d.load*100,0)}% · ${d.circuits.length} circ.${d.addr.length?' · Bus '+d.addr[0].bus+' A'+d.addr.map(a=>a.a).join('/'):''}`;const w=Math.max(l1.length,l2.length)*6.1+14;
-  h+=`<g data-eq="${esc(d.id)}" style="cursor:${CAN?'move':'default'}"><rect x="${p[0]-w/2}" y="${p[1]-18}" width="${w}" height="38" rx="5" fill="#fff" stroke="${d.load>1?'#d33':'#5b5bd6'}" stroke-width="2"/><text x="${p[0]-w/2+7}" y="${p[1]-3}" fill="#111" style="font-size:11px;stroke-width:0">${esc(l1)}</text><text x="${p[0]-w/2+7}" y="${p[1]+13}" fill="#5b5bd6" style="font-size:11px;stroke-width:0">${esc(l2)}</text><title>${esc(d.zone.zone)} — drag to the real driver location</title></g>`}
+  const on=SEL===d;h+=`<g data-eq="${esc(d.id)}" style="cursor:pointer"${SEL&&!on?' opacity=".35"':''}>${on?`<rect x="${p[0]-w/2-6}" y="${p[1]-24}" width="${w+12}" height="50" rx="9" fill="#ffb400" opacity=".35"><animate attributeName="opacity" values=".15;.5;.15" dur="1.4s" repeatCount="indefinite"/></rect>`:''}<rect x="${p[0]-w/2}" y="${p[1]-18}" width="${w}" height="38" rx="5" fill="#fff" stroke="${on?'#ff4f00':(d.load>1?'#d33':'#5b5bd6')}" stroke-width="${on?3:2}"/><text x="${p[0]-w/2+7}" y="${p[1]-3}" fill="#111" style="font-size:11px;stroke-width:0">${esc(l1)}</text><text x="${p[0]-w/2+7}" y="${p[1]+13}" fill="#5b5bd6" style="font-size:11px;stroke-width:0">${esc(l2)}</text><title>${esc(d.zone.zone)} — tap to highlight its LED strips, drag to the real driver location</title></g>`}
  return h}
 function cableRows(){const S2=schem();const byC=new Map(S2.cables.map(c=>[c.c,c]));const out=[];for(const d of S2.drivers)for(const c of d.circuits){const cb=byC.get(c);out.push({Circuit:c.id,From:d.tag+' '+d.unitShort,'DALI':d.addr.map(a=>`Bus ${a.bus} A${a.a}`).join(', '),Zone:d.zone.zone,'To LED line':c.L.ref,Feed:(c.n>1?`section ${c.k+1} of ${c.n}`:'whole run')+(c.copies>1?`, copy ${c.copy+1} of ${c.copies}`:''),Room:c.L.room,'Strip (m)':+c.m.toFixed(2),'Load (W)':Math.round(c.W),'Current (A)':+(c.W/(+d.zone.t.v||24)).toFixed(2),'Route length (m)':cb?+cb.m.toFixed(1):'','Cable (mm²)':cb?cb.mm2:'','Voltage drop (V)':cb?+cb.vd.toFixed(2):'','Voltage drop %':cb?+cb.vdPct.toFixed(1):'',Sheet:(META.sheets[c.L.sheet]||{}).label||'',Note:!cb?`Driver ${d.tag} is on another sheet – measure this cable on site`:(cb.over?'Over the drop limit even at 10 mm² – move the driver closer':'')})}return out}
 /* ---------- export ---------- */
