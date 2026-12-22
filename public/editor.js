@@ -554,6 +554,37 @@ async function addDrawings(files){if(!CAN)return;const st=$('#dwMsg');let added=
    PROJ.sheets.push(s);META.sheets[id]=s;added++}
  }catch(e){st.textContent='Could not add '+f0.name+': '+(e.message||e);await new Promise(r=>setTimeout(r,2500))}}
  if(added){sheetsDirty();refreshSheets();st.textContent=`Added ${added} sheet${added>1?'s':''}. Check each scale below, then press Save.`;paneDrawings()}}
+/* ---------- edit / replace / delete a drawing ---------- */
+function editDrawing(i){const s=META.sheets[+i];if(!s)return;
+ dialog(`<h2 style="margin-top:0">Edit drawing</h2><div class="fld"><label for="edN">Name</label><input id="edN" value="${esc(s.label)}"><label for="edD">Deck</label><select id="edD">${opts(['','All decks',...DECKS],s.deck||'')}</select><label for="edS">Scale 1:</label><input id="edS" type="number" step="any" min="0" value="${esc(s.scale??'')}" placeholder="not set"></div>
+ <p class="note">${esc(s.src||'')} · page ${s.page||1} · ${fmt(s.w/72*25.4,0)} × ${fmt(s.h/72*25.4,0)} mm${s.revs&&s.revs.length?` · ${s.revs.length} earlier revision${s.revs.length>1?'s':''}`:''}</p>
+ <div class="row2"><button value="ok" class="pri">Save</button><button value="rep">Replace drawing…</button><button value="del">Delete drawing</button><button value="cancel">Cancel</button></div>`,v=>{
+  if(v==='ok'){s.label=$('#edN').value||s.label;s.deck=$('#edD').value;s.scale=+$('#edS').value>0?+$('#edS').value:null;sheetsDirty();refreshSheets();draw();panel()}
+  else if(v==='rep')pickReplace(+i);else if(v==='del')deleteDrawing(+i)})}
+function deleteDrawing(i){const s=META.sheets[i];if(!s)return;const n=S.lines.filter(l=>l.sheet===i).length,nf=(S.fx||[]).filter(f=>f.sheet===i).length,nr=(S.rooms||[]).filter(r=>r.sheet===i).length;
+ const what=[n?`${n} LED line${n>1?'s':''}`:'',nf?`${nf} light fixture${nf>1?'s':''}`:'',nr?`${nr} room${nr>1?'s':''}`:''].filter(Boolean).join(', ');
+ if(!confirm(`Delete the drawing "${s.label}"${what?` and its ${what}`:''}? This removes them from the project once you Save.`))return;
+ snapshot();S.lines=S.lines.filter(l=>l.sheet!==i);if(S.fx)S.fx=S.fx.filter(f=>f.sheet!==i);if(S.rooms)S.rooms=S.rooms.filter(r=>r.sheet!==i);delete S.cal[i];
+ PROJ.sheets=PROJ.sheets.filter(x=>x.i!==i);delete META.sheets[i];sheetsDirty();refreshSheets();const f=PROJ.sheets[0];
+ if(i===sheet){if(f)openSheet(f.i);else{page=null;cv.getContext('2d').clearRect(0,0,cv.width,cv.height);draw()}}panel();toast(`Drawing "${s.label}" deleted. Press Save to keep the change.`)}
+function pickReplace(i){if(!CAN)return;const inp=document.createElement('input');inp.type='file';inp.accept='application/pdf,.pdf,image/png,image/jpeg';inp.onchange=()=>{const f=inp.files[0];if(f)replaceDrawing(i,f)};inp.click()}
+async function replaceDrawing(i,f0){const s=META.sheets[i];if(!s)return;
+ try{toast('Uploading the new drawing…');let f=f0;const isImg=/^image\//.test(f0.type);if(isImg)f=await imageToPdf(f0);else if(!/pdf$/i.test(f0.type)&&!/\.pdf$/i.test(f0.name))throw new Error('choose a PDF, PNG or JPG');
+  const safe=f.name.replace(/[^A-Za-z0-9._-]+/g,'_');const b=await cfg.upload(`files/${PID}/${safe}`,f,{access:'private',handleUploadUrl:'/api/upload',clientPayload:PID,multipart:f.size>8e6});
+  const buf=await f.arrayBuffer();fileBytes[b.pathname]=buf.slice(0);delete pdfDocs[b.pathname];const d=await pdfjsLib.getDocument({data:new Uint8Array(buf)}).promise;
+  let pn=1;if(d.numPages>1){const want=prompt(`This PDF has ${d.numPages} pages. Which page replaces "${s.label}"?`,String(Math.min(d.numPages,s.page||1)));if(want===null)return;pn=Math.max(1,Math.min(d.numPages,Math.round(+want)||1))}
+  const pg=await d.getPage(pn);const vp=pg.getViewport({scale:1});let det=null;try{det=detectScale((await pg.getTextContent()).items,vp.width,vp.height)}catch(e){}
+  const kx=vp.width/s.w,ky=vp.height/s.h;const differs=Math.abs(kx-1)>0.01||Math.abs(ky-1)>0.01;const hasGeo=S.lines.some(l=>l.sheet===i)||(S.fx||[]).some(x=>x.sheet===i)||(S.rooms||[]).some(r=>r.sheet===i);
+  const apply=scaleGeo=>{snapshot();const k=Math.sqrt(kx*ky);
+   if(scaleGeo){const sc=q=>[q[0]*kx,q[1]*ky];for(const L of S.lines)if(L.sheet===i){L.pts=L.pts.map(sc);if(L.rad)L.rad*=k}for(const x of S.fx||[])if(x.sheet===i){x.x*=kx;x.y*=ky}for(const r of S.rooms||[])if(r.sheet===i)r.pts=r.pts.map(sc);
+    for(const e of Object.values(S.equip||{}))if(e&&e.sheet===i){e.x*=kx;e.y*=ky}if(S.cal[i])S.cal[i]=S.cal[i]/k}
+   (s.revs=s.revs||[]).push({file:s.file,page:s.page,src:s.src,w:s.w,h:s.h,vt:s.vt,date:new Date().toISOString().slice(0,10)});
+   Object.assign(s,{file:b.pathname,page:pn,src:f0.name,w:vp.width,h:vp.height,vt:Array.from(vp.transform),paper:paperOf(vp.width,vp.height),img:isImg,detected:det});
+   if(!S.cal[i]&&det&&det.scale&&!isImg)s.scale=det.scale;touch();sheetsDirty();refreshSheets();openSheet(i);panel();
+   toast(`Drawing replaced with ${f0.name}${scaleGeo?' (lines, lights and rooms scaled to the new sheet)':''}. Check the lines sit right, then press Save.`)};
+  if(differs&&hasGeo){dialog(`<h2 style="margin-top:0">New drawing is a different size</h2><p class="note">The old sheet was ${fmt(s.w/72*25.4,0)} × ${fmt(s.h/72*25.4,0)} mm; the new one is ${fmt(vp.width/72*25.4,0)} × ${fmt(vp.height/72*25.4,0)} mm. If it is the same plan printed at another paper size, scale your lines, lights and rooms to match.</p><div class="row2"><button value="scale" class="pri">Scale to the new sheet</button><button value="keep">Keep positions</button><button value="cancel">Cancel</button></div>`,v=>{if(v==='scale')apply(true);else if(v==='keep')apply(false)})}
+  else apply(false)}
+ catch(e){toast('Could not replace the drawing: '+(e.message||e))}}
 function sheetsDirty(){dirty=true;sheetsChanged=true;lsSet({base:EMB_STAMP,dirty:true,state:S,sheets:PROJ.sheets});saveUI()}
 function paneDrawings(){const el=$('#p-dw');const SH=PROJ.sheets;
  el.innerHTML=`${CAN?`<h2 style="margin-top:0">Add drawings</h2><p class="note">Upload GAs or room drawings as PDF (every page becomes a sheet) or as PNG/JPG. For PDFs the app reads the scale from the title block (for example "1:50 - A3") and corrects it if the sheet was exported to a different paper size. Images have no scale, so calibrate them on a known dimension.</p>
@@ -566,14 +597,13 @@ function paneDrawings(){const el=$('#p-dw');const SH=PROJ.sheets;
   <div class="note">${esc(s.src||'')} · page ${s.srcPage||s.page||1}${s.paper?' · '+s.paper:''} · ${fmt(s.w/72*25.4,0)} × ${fmt(s.h/72*25.4,0)} mm sheet · ${n} line${n===1?'':'s'}</div>
   ${s.detected?`<div class="note">Auto-detected: ${esc(s.detected.note)}</div>`:''}${s.note?`<div class="note">${esc(s.note)}</div>`:''}
   ${cal?`<div class="note" style="color:#1f8a5b">Calibrated on a known dimension: measures 1:${fmt(cal/PT,1)} (overrides the scale above)</div>`:(!s.scale?`<div class="note" style="color:var(--acc)">No scale yet: type it above or use Calibrate on this sheet.</div>`:'')}
-  <div class="row2"><button data-open="${s.i}">Open</button>${CAN?`<button data-cal="${s.i}">Calibrate</button>${cal?`<button data-uncal="${s.i}">Clear calibration</button>`:''}<button data-del="${s.i}">Remove</button>`:''}</div></div>`}).join('')}`;
+  <div class="row2"><button data-open="${s.i}">Open</button>${CAN?`<button data-cal="${s.i}">Calibrate</button>${cal?`<button data-uncal="${s.i}">Clear calibration</button>`:''}<button data-rep="${s.i}">Replace drawing</button><button data-del="${s.i}">Delete</button>`:''}</div>${s.revs&&s.revs.length?`<div class="note">Earlier revisions: ${s.revs.map(r=>esc(r.src)+' ('+esc(r.date)+')').join(', ')}</div>`:''}</div>`}).join('')}`;
  if($('#dwFile'))$('#dwFile').onchange=e=>{const fs=[...e.target.files];e.target.value='';addDrawings(fs)};
  el.querySelectorAll('[data-sf]').forEach(i=>i.onchange=()=>{const s=META.sheets[+i.dataset.si];const f=i.dataset.sf;s[f]=f==='scale'?(+i.value>0?+i.value:null):i.value;sheetsDirty();refreshSheets();if(+i.dataset.si===sheet)draw()});
  el.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openSheet(+b.dataset.open));
  el.querySelectorAll('[data-cal]').forEach(b=>b.onclick=async()=>{if(+b.dataset.cal!==sheet)await openSheet(+b.dataset.cal);setTool('cal');toast('Click both ends of a dimension you know, then type its real length.')});
  el.querySelectorAll('[data-uncal]').forEach(b=>b.onclick=()=>change(()=>{delete S.cal[+b.dataset.uncal]}));
- el.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const i=+b.dataset.del;const n=S.lines.filter(l=>l.sheet===i).length;if(!confirm(`Remove this sheet${n?` and its ${n} LED line${n>1?'s':''}`:''}?`))return;
-  snapshot();S.lines=S.lines.filter(l=>l.sheet!==i);delete S.cal[i];PROJ.sheets=PROJ.sheets.filter(s=>s.i!==i);delete META.sheets[i];sheetsDirty();refreshSheets();const f=PROJ.sheets[0];if(i===sheet){if(f)openSheet(f.i);else{page=null;cv.getContext('2d').clearRect(0,0,cv.width,cv.height);draw()}}paneDrawings()})}
+ el.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>deleteDrawing(+b.dataset.del));el.querySelectorAll('[data-rep]').forEach(b=>b.onclick=()=>pickReplace(+b.dataset.rep))}
 function refreshSheets(){const list=PROJ.sheets.slice().sort((a,b)=>a.i-b.i);$('#sheetSel').innerHTML=list.length?list.map(s=>`<option value="${s.i}">${esc(s.label)} · ${s.scale?'1:'+fmt(s.scale,s.scale%1?2:0):(S.cal[s.i]?'calibrated':'scale not set')}</option>`).join(''):'<option>No drawings yet – add them in Drawings</option>';if(META.sheets[sheet])$('#sheetSel').value=sheet}
 
 /* ---------- save & share ---------- */
@@ -607,7 +637,7 @@ $('#bShare').onclick=openShare;
 $('#pname').onclick=()=>{if(ROLE!=='owner')return;const n=prompt('Project name',PROJ.name);if(n&&n.trim()){api('PATCH',`/api/projects/${PID}`,{name:n.trim()}).then(()=>{PROJ.name=n.trim();$('#pname').textContent=PROJ.name;document.title=PROJ.name+' · LED takeoff'}).catch(e=>toast(e.message))}};
 
 /* ---------- extension bridge ---------- */
-const X={HK,get XO(){return XO},get S(){return S},set S(v){S=v},get META(){return META},get PROJ(){return PROJ},get sheet(){return sheet},get view(){return view},get tool(){return tool},get page(){return page},get CAN(){return CAN},get showSch(){return showSch},
+const X={HK,editDrawing,deleteDrawing,pickReplace,get XO(){return XO},get S(){return S},set S(v){S=v},get META(){return META},get PROJ(){return PROJ},get sheet(){return sheet},get view(){return view},get tool(){return tool},get page(){return page},get CAN(){return CAN},get showSch(){return showSch},
  $,esc,fmt,opts,W2S,S2W,mpp,PT,change,snapshot,touch,draw,panel,tab,toast,dialog,setTool,toolsUI,snap,typ,lineLen,total,pieces,pointAlong,polyLenPt,powerCalc,schem,zoneOf,getFileBytes,fileBytes,saveFile,msg,asc,hex,invT,vtOf,apT,openSheet,fit,stage,cfg,PID,DECKS,CATS,undoPop:()=>undo.pop(),setDirty:()=>touch(),curTab:()=>curTab(),setCur:v=>{cur=v},getCur:()=>cur,setHover:v=>{hover=v},queue,zoomBox:(x0,y0,x1,y1)=>{const r=stage.getBoundingClientRect();const w=Math.max(20,x1-x0),h=Math.max(20,y1-y0);const z=Math.min(r.width/w,r.height/h)*0.8;view={z,x:(x0+x1)/2-r.width/2/z,y:(y0+y1)/2-r.height/2/z};queue();draw()}};
 if(window.lightingExt)window.lightingExt(X);
 

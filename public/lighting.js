@@ -313,7 +313,9 @@ function paneLux(){ensure();const el=$('#p-lux');const L=S().lux;const dis=X.CAN
 function toggleLux(){showLux=!showLux;X.toolsUI();if(showLux)$('#luxLeg').innerHTML=legendHTML();X.draw();if(X.curTab()==='lux')X.panel();if(showLux)X.toast('Lux on plan: false colour at the work plane. Draw rooms to include reflected light.')}
 
 /* ---------- toolbar ---------- */
-$('#tFx').onclick=()=>X.setTool('fix');$('#tRoom').onclick=()=>X.setTool('room');$('#tLux').onclick=toggleLux;$('#t3d').onclick=()=>open3D();$('#tEl').onclick=()=>openEl();if($('#tReg'))$('#tReg').onclick=()=>{if(!X.CAN)return;X.change(()=>{X.S.equip={}});X.toast('Drivers re-grouped: each one now feeds the strips nearest to it. Drag a driver to its real location and the strips around it follow.')};if(!X.CAN&&$('#tReg'))$('#tReg').hidden=true;
+$('#tFx').onclick=()=>X.setTool('fix');$('#tRoom').onclick=()=>X.setTool('room');$('#tLux').onclick=toggleLux;$('#t3d').onclick=()=>open3D();$('#tEl').onclick=()=>openEl();
+if($('#dwEdit')){$('#dwEdit').onclick=()=>X.editDrawing(X.sheet);$('#dwRep').onclick=()=>X.pickReplace(X.sheet);$('#dwDel').onclick=()=>X.deleteDrawing(X.sheet);$('#dwAdd').onclick=()=>{X.tab('dw');setTimeout(()=>{const f=$('#dwFile');if(f)f.click()},60)};
+ if(!X.CAN){$('#dwRep').hidden=true;$('#dwDel').hidden=true;$('#dwAdd').hidden=true;$('#dwEdit').querySelector('.mt').textContent='Drawing details'}}if($('#tReg'))$('#tReg').onclick=()=>{if(!X.CAN)return;X.change(()=>{X.S.equip={}});X.toast('Drivers re-grouped: each one now feeds the strips nearest to it. Drag a driver to its real location and the strips around it follow.')};if(!X.CAN&&$('#tReg'))$('#tReg').hidden=true;
 if(!X.CAN){$('#tFx').hidden=true;$('#tRoom').hidden=true}
 HK.panel=t=>{ensure();if(t==='types')paneTypesFx();if(t==='fx')paneFx();if(t==='lux')paneLux();if(t==='el')paneEl();
  if(t==='power'){const el=$('#p-power');const n=S().fx.length;if(n){const W=S().fx.reduce((a,f)=>a+(+(ftype(f.type)||{}).w||0),0);el.insertAdjacentHTML('afterbegin',`<div class="ban">Plus ${n} light fixture${n>1?'s':''} (${fmt(W,0)} W). Their drivers, circuits and DALI addresses are under <b>Electrical schematic</b>.</div>`)}}};
@@ -411,7 +413,7 @@ function addFx3D(f){const si=V.si,m=mppS(si),[cx,cz]=V.c;const t=ftype(f.type);i
    cone.position.y=-len/2;const holder=new T.Group();holder.add(cone);holder.quaternion.setFromUnitVectors(new T.Vector3(0,-1,0),dir);g.add(holder)}}
  if(V.labels){const s=textSprite(f.ref,sel?'#ff8a4c':'#fff');s.position.y=t.cat==='Wall light'?0.25:-0.14;g.add(s)}
  g.userData.fid=f.id;V.scene.add(g);V.fxObj.set(f.id,g)}
-window.__lx3d=()=>({V,T});
+window.__lx3d=()=>({V,T,X});
 function render3D(){if(V&&V.renderer&&V.scene)V.renderer.render(V.scene,V.cam)}
 function resize3D(){if(!V||!V.renderer)return;const r=$('#v3d').getBoundingClientRect();V.renderer.setSize(r.width,r.height,false);V.cam.aspect=r.width/Math.max(1,r.height);V.cam.updateProjectionMatrix();render3D()}
 function retex(){V.floorMesh.material.map.dispose();V.floorMesh.material.map=floorTex();V.floorMesh.material.needsUpdate=true;
