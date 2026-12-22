@@ -37,7 +37,7 @@ function autoH(f){const t=ftype(f.type)||{};const c=ceilAt(f.sheet,[f.x,f.y]);if
 const mountH=f=>(f.h!=null&&f.h!=='')?+f.h:autoH(f);
 function aimOf(f,t){const cat=t.cat;let tilt=+f.tilt||0,rot=+f.rot||0;if(cat==='Uplight')return[0,0,1];if(cat==='Step light'&&!tilt)tilt=60;
  const st=Math.sin(tilt*RAD);return[st*Math.sin(rot*RAD),-st*Math.cos(rot*RAD),-Math.cos(tilt*RAD)]}
-function stripMount(cat,c,L){if(L&&L.h3!=null&&L.h3!==''){const r=stripMount(cat,c);r.h=+L.h3;return r}switch(cat){case 'Ceiling':return{h:c-0.08,a:[0,0,1],e:0.85};case 'Low level':return{h:0.12,a:[0,0,-1],e:0.8};case 'Cabinet':return{h:0.9,a:[0,0,-1],e:0.8};case 'Wall / vertical':return{h:1.2,a:[0,0,-1],e:0.7};default:return{h:1.0,a:[0,0,-1],e:0.8}}}
+function stripMount(cat,c,L){if(L&&L.h3!=null&&L.h3!==''){const r=stripMount(cat,c);r.h=+L.h3;return r}switch(cat){case 'Ceiling':return{h:c-0.08,a:[0,0,1],e:0.85};case 'Low level':return{h:0.12,a:[0,0,-1],e:0.8};case 'Cabinet':return{h:0.9,a:[0,0,-1],e:0.8};case 'Wall / vertical':return{h:1.2,a:[0,0,-1],e:0.7};case 'Sauna / steam':return{h:0.45,a:[0,0,-1],e:0.75};default:return{h:1.0,a:[0,0,-1],e:0.8}}}
 
 /* ---------- photometry ---------- */
 function cctOf(t){if(typeof t.cct==='number'&&t.cct>0)return t.cct;const m=String(t.cct||'').match(/\d{4}/g);if(!m)return 3000;return m.length>1?3000:+m[0]}
@@ -230,7 +230,13 @@ async function importIES(file,target){try{const txt=await file.text();const I=pa
 function fxSym(t){return`<svg class="sym" viewBox="0 0 34 34" aria-hidden="true">${symSVG(t.cat,17,17,12,esc(t.color||'#888'),false,[0,1])}</svg>`}
 function typeShow(t){return(tyCat==='All'||tyCat===t.cat)&&(tyLoc==='All'||t.area===tyLoc)&&(!tyQ||(t.code+' '+t.name+' '+(t.maker||'')).toLowerCase().includes(tyQ.toLowerCase()))}
 HK.stripShow=t=>(tyCat==='All'||tyCat==='LED strip')&&(tyLoc==='All'||t.area===tyLoc)&&(!tyQ||(t.code+' '+t.name).toLowerCase().includes(tyQ.toLowerCase()));
+const STRIP_PRESETS=[{code:'WET-NEON-RGBW',name:'RGBW neon flex 24 V, IP68 sauna / steam rated',area:'Interior',wpm:14.4,lmpm:420,ip:'IP68',cct:'RGB + 3000 K',color:'#c2255c',ctrl:'RGBW',v:24,maxRun:5},
+ {code:'EXT-NEON-RGBW',name:'RGBW neon flex 24 V IP67',area:'Exterior',wpm:14.4,lmpm:420,ip:'IP67',cct:'RGB + 3000 K',color:'#e64980',ctrl:'RGBW',v:24,maxRun:5},
+ {code:'INT-COB-RGBW',name:'COB RGBW 24 V',area:'Interior',wpm:15,lmpm:900,ip:'IP20',cct:'RGB + 3000 K',color:'#ae3ec9',ctrl:'RGBW',v:24,maxRun:5},
+ {code:'WET-NEON-3000',name:'Neon flex 3000 K 24 V, IP68 sauna / steam rated',area:'Interior',wpm:10,lmpm:520,ip:'IP68',cct:'3000 K',color:'#f08c00',ctrl:'Single',v:24,maxRun:5}];
 function paneTypesFx(){ensure();const el=$('#p-types');const head=$('#tyHead'),box=$('#tyFx');if(!head||!box)return;
+ {const ae=$('#tAddE');if(ae&&X.CAN&&!$('#tPre')){ae.insertAdjacentHTML('afterend',`<select id="tPre" aria-label="Add a preset LED type" style="flex:1"><option value="">Add from presets…</option>${STRIP_PRESETS.map((p,i)=>`<option value="${i}">${esc(p.code)} · ${esc(p.name)}</option>`).join('')}</select>`);
+  $('#tPre').onchange=e=>{const pr=STRIP_PRESETS[+e.target.value];if(!pr)return;X.change(()=>{let n=1;while(S().types.some(t=>t.id==='T'+n))n++;S().types.push(Object.assign({},pr,{id:'T'+n,code:S().types.some(t=>t.code===pr.code)?pr.code+'-'+n:pr.code}))});X.toast(pr.code+' added to the LED types. Pick it as the LED type before drawing.')}}}
  const cats=['All','LED strip',...FXCATS];const cnt=c=>c==='All'?S().types.length+S().fxTypes.length:(c==='LED strip'?S().types.length:S().fxTypes.filter(t=>t.cat===c).length);
  head.innerHTML=`<h2 style="margin-top:0">Light types</h2><p class="note">LED strips and light fixtures in one library. Filter by kind, location or text.</p><div class="chips" role="group" aria-label="Kind">${cats.filter(c=>c==='All'||c==='LED strip'||cnt(c)).map(c=>`<button data-tc="${esc(c)}" class="${tyCat===c?'on':''}">${esc(c)} <span class="sub">${cnt(c)}</span></button>`).join('')}</div>
  <div class="fld" style="grid-template-columns:70px minmax(0,1fr)"><label for="tyLoc">Location</label><select id="tyLoc">${opts(['All','Interior','Exterior'],tyLoc)}</select><label for="tyQ">Search</label><input id="tyQ" value="${esc(tyQ)}" placeholder="code, name or maker"></div>`;

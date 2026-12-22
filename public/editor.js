@@ -2,11 +2,11 @@
 window.startEditor=async function(cfg){
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const CATS=['Ceiling','Low level','Cabinet','Wall / vertical','Other'];
+const CATS=['Ceiling','Low level','Cabinet','Wall / vertical','Sauna / steam','Other'];
 const DECKS=['Sun Deck','Bridge Deck',"Owner's Deck",'Main Deck','Lower Deck','Tank Deck'];
 const PT=0.0254/72;
 const PID=cfg.projectId;
-const DEFAULT_STATE={v:1,allowance:0.1,next:1,cal:{},lines:[],types:[{id:'T1',code:'INT-COB-TW',name:'COB tunable white 24 V',area:'Interior',wpm:12,ip:'IP20',cct:'2700-6500 K',color:'#ff4f00',ctrl:'Tunable',v:24,maxRun:5},{id:'T2',code:'INT-COB-3000',name:'COB 3000 K CRI 95 24 V',area:'Interior',wpm:10,ip:'IP20',cct:'3000 K',color:'#d99a00',ctrl:'Single',v:24,maxRun:5},{id:'T3',code:'EXT-NEON-TW',name:'Neon flex tunable white 24 V',area:'Exterior',wpm:10,ip:'IP67',cct:'2700-6500 K',color:'#0a7cff',ctrl:'Tunable',v:24,maxRun:5},{id:'T4',code:'EXT-NEON-3000',name:'Neon flex 3000 K 24 V',area:'Exterior',wpm:8.3,ip:'IP67',cct:'3000 K',color:'#00a37a',ctrl:'Single',v:24,maxRun:5}]};
+const DEFAULT_STATE={v:1,allowance:0.1,next:1,cal:{},lines:[],types:[{id:'T1',code:'INT-COB-TW',name:'COB tunable white 24 V',area:'Interior',wpm:12,ip:'IP20',cct:'2700-6500 K',color:'#ff4f00',ctrl:'Tunable',v:24,maxRun:5},{id:'T2',code:'INT-COB-3000',name:'COB 3000 K CRI 95 24 V',area:'Interior',wpm:10,ip:'IP20',cct:'3000 K',color:'#d99a00',ctrl:'Single',v:24,maxRun:5},{id:'T3',code:'EXT-NEON-TW',name:'Neon flex tunable white 24 V',area:'Exterior',wpm:10,ip:'IP67',cct:'2700-6500 K',color:'#0a7cff',ctrl:'Tunable',v:24,maxRun:5},{id:'T4',code:'EXT-NEON-3000',name:'Neon flex 3000 K 24 V',area:'Exterior',wpm:8.3,ip:'IP67',cct:'3000 K',color:'#00a37a',ctrl:'Single',v:24,maxRun:5},{id:'T5',code:'WET-NEON-RGBW',name:'RGBW neon flex 24 V, IP68 sauna / steam rated',area:'Interior',wpm:14.4,lmpm:420,ip:'IP68',cct:'RGB + 3000 K',color:'#c2255c',ctrl:'RGBW',v:24,maxRun:5,note:'High-temperature silicone neon rated for sauna use; mount drivers outside the hot room'}]};
 let PROJ;{const r=await fetch(`/api/projects/${PID}`);if(!r.ok){document.querySelector('#loadTxt').textContent=r.status===404||r.status===403?'You do not have access to this project, or it no longer exists.':'Could not load the project ('+r.status+').';return}PROJ=await r.json()}
 PROJ.sheets=PROJ.sheets||[];
 let S=PROJ.state&&PROJ.state.lines?PROJ.state:JSON.parse(JSON.stringify(DEFAULT_STATE));if(!S.cal)S.cal={};
@@ -296,6 +296,7 @@ function paneTypes(){ensurePower();const el=$('#p-types');const showT=t=>!HK.str
 const CTRL=['Single','Tunable','RGBW'];const CHN={Single:1,Tunable:2,RGBW:4};
 function ensurePower(){
  const dflt={Tunable:{T1:1,T3:1}};
+ if(!S.presetRGBW){S.presetRGBW=1;if(!S.types.some(t=>t.code==='WET-NEON-RGBW')){let n=1;while(S.types.some(t=>t.id==='T'+n))n++;S.types.push(Object.assign({id:'T5',code:'WET-NEON-RGBW',name:'RGBW neon flex 24 V, IP68 sauna / steam rated',area:'Interior',wpm:14.4,lmpm:420,ip:'IP68',cct:'RGB + 3000 K',color:'#c2255c',ctrl:'RGBW',v:24,maxRun:5,note:'High-temperature silicone neon rated for sauna use; mount drivers outside the hot room'},{id:'T'+n}))}}
  for(const t of S.types){if(!t.ctrl)t.ctrl=(/TW|tunable/i.test(t.code+t.name))?'Tunable':(/RGB/i.test(t.code+t.name)?'RGBW':'Single');if(!t.v)t.v=24;if(!t.maxRun)t.maxRun=5}
  if(!S.power)S.power={mode:'driver',derate:0.8,perBus:64,
   drivers:[
