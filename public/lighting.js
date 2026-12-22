@@ -313,7 +313,7 @@ function paneLux(){ensure();const el=$('#p-lux');const L=S().lux;const dis=X.CAN
 function toggleLux(){showLux=!showLux;X.toolsUI();if(showLux)$('#luxLeg').innerHTML=legendHTML();X.draw();if(X.curTab()==='lux')X.panel();if(showLux)X.toast('Lux on plan: false colour at the work plane. Draw rooms to include reflected light.')}
 
 /* ---------- toolbar ---------- */
-$('#tFx').onclick=()=>X.setTool('fix');$('#tRoom').onclick=()=>X.setTool('room');$('#tLux').onclick=toggleLux;$('#t3d').onclick=()=>open3D();$('#tEl').onclick=()=>openEl();
+$('#tFx').onclick=()=>X.setTool('fix');$('#tRoom').onclick=()=>X.setTool('room');$('#tLux').onclick=toggleLux;$('#t3d').onclick=()=>open3D();$('#tEl').onclick=()=>openEl();if($('#tReg'))$('#tReg').onclick=()=>{if(!X.CAN)return;X.change(()=>{X.S.equip={}});X.toast('Drivers re-grouped: each one now feeds the strips nearest to it. Drag a driver to its real location and the strips around it follow.')};if(!X.CAN&&$('#tReg'))$('#tReg').hidden=true;
 if(!X.CAN){$('#tFx').hidden=true;$('#tRoom').hidden=true}
 HK.panel=t=>{ensure();if(t==='types')paneTypesFx();if(t==='fx')paneFx();if(t==='lux')paneLux();if(t==='el')paneEl();
  if(t==='power'){const el=$('#p-power');const n=S().fx.length;if(n){const W=S().fx.reduce((a,f)=>a+(+(ftype(f.type)||{}).w||0),0);el.insertAdjacentHTML('afterbegin',`<div class="ban">Plus ${n} light fixture${n>1?'s':''} (${fmt(W,0)} W). Their drivers, circuits and DALI addresses are under <b>Electrical schematic</b>.</div>`)}}};

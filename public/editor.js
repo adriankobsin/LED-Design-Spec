@@ -313,6 +313,25 @@ function unitsFor(kind,V){const PW=S.power;return(PW.mode==='driver'?PW.drivers.
 function circuitsOf(L,capW){const t=typ(L.type),wpm=+t.wpm||0,mr=+t.maxRun||5,pl=lineLen(L),mult=Math.max(1,Math.round(+L.mult||1)),extra=+L.extra||0;
  let n=Math.max(1,Math.ceil(pl/mr));if(capW>0&&wpm>0)n=Math.max(n,Math.ceil((pl+extra)*wpm/capW));
  const tot=polyLenPt(L),out=[];for(let c=0;c<mult;c++)for(let k=0;k<n;k++){const m=pl/n+(c===0&&k===0?extra:0);out.push({L,copy:c,copies:mult,k,n,m,W:m*wpm,fp:pointAlong(L,tot*k/n),fp2:pointAlong(L,tot*(k+1)/n)})}return out}
+/* group circuits into drivers by location: each driver takes the strips nearest to it,
+   within its capacity; drivers the user has dragged stay put and pull the nearest strips */
+function packSpatial(z,cs,cap){if(!cs.length)return[];
+ const pos=c=>{const m=mpp(c.L.sheet);return{s:c.L.sheet,p:[(c.fp[0]+c.fp2[0])/2*m,(c.fp[1]+c.fp2[1])/2*m]}};const P=cs.map(pos);
+ const dist=(a,b)=>a.s!==b.s?1e6+Math.hypot(a.p[0]-b.p[0],a.p[1]-b.p[1]):Math.hypot(a.p[0]-b.p[0],a.p[1]-b.p[1]);
+ const ffd=[];for(const c of cs.slice().sort((a,b)=>b.W-a.W)){let b=ffd.find(b=>b.W+c.W<=cap+1e-9);if(!b){b={W:0};ffd.push(b)}b.W+=c.W}
+ const C=[];for(const[k,e]of Object.entries(S.equip||{})){if(k.slice(0,z.key.length+1)!==z.key+'#')continue;const i=+k.slice(z.key.length+1);if(!(i>0)||!e||e.sheet==null)continue;if(!cs.some(c=>c.L.sheet===e.sheet))continue;const m=mpp(e.sheet);C.push({idx:i,pin:true,s:e.sheet,p:[e.x*m,e.y*m]})}
+ const N=Math.max(ffd.length,1);
+ while(C.length<N){let best=-1,bd=-1;P.forEach((q,i)=>{const d=C.length?Math.min(...C.map(k=>dist(q,k))):cs[i].W;if(d>bd){bd=d;best=i}});C.push({pin:false,s:P[best].s,p:P[best].p.slice()})}
+ let who=[];
+ for(let it=0;it<10;it++){const pairs=[];P.forEach((q,i)=>C.forEach((k,j)=>pairs.push([dist(q,k),i,j])));pairs.sort((a,b)=>a[0]-b[0]);const load=C.map(()=>0);who=new Array(cs.length).fill(-1);
+  for(const[,i,j]of pairs){if(who[i]>=0)continue;if(load[j]+cs[i].W<=cap+1e-9){who[i]=j;load[j]+=cs[i].W}}
+  const left=who.findIndex(j=>j<0);if(left>=0){C.push({pin:false,s:P[left].s,p:P[left].p.slice()});continue}
+  let moved=0;C.forEach((k,j)=>{if(k.pin)return;const mem=cs.map((c,i)=>i).filter(i=>who[i]===j);if(!mem.length)return;const s0=P[mem[0]].s;const ms=mem.filter(i=>P[i].s===s0);let w=0,x=0,y=0;for(const i of ms){const ww=Math.max(cs[i].W,1);w+=ww;x+=P[i].p[0]*ww;y+=P[i].p[1]*ww}const nx=x/w,ny=y/w;moved+=Math.hypot(nx-k.p[0],ny-k.p[1]);k.s=s0;k.p=[nx,ny]});
+  if(moved<0.05&&it>1)break}
+ const bins=C.map((k,j)=>({k,W:0,cs:cs.filter((c,i)=>who[i]===j)})).filter(b=>b.cs.length);for(const b of bins)b.W=b.cs.reduce((a,c)=>a+c.W,0);
+ const usedIdx=new Set(bins.filter(b=>b.k.pin).map(b=>b.k.idx));let nx=1;
+ for(const b of bins.filter(b=>!b.k.pin).sort((a,c)=>(a.k.s-c.k.s)||(a.k.p[1]-c.k.p[1])||(a.k.p[0]-c.k.p[0]))){while(usedIdx.has(nx))nx++;b.idx=nx;usedIdx.add(nx)}
+ for(const b of bins)if(b.k.pin)b.idx=b.k.idx;return bins.sort((a,c)=>a.idx-c.idx)}
 function powerCalc(){ensurePower();const PW=S.power,der=+PW.derate||0.8;const Z={};
  for(const L of S.lines){const t=typ(L.type);const k=zoneOf(L)+'\u0000'+L.type;const z=Z[k]=Z[k]||{zone:zoneOf(L),key:zoneOf(L)+'|'+L.type,t,lines:[],m:0,W:0,deck:L.deck,warn:[]};z.lines.push(L);z.m+=total(L);z.W+=total(L)*(+t.wpm||0)}
  const zones=Object.values(Z).sort((a,b)=>(DECKS.indexOf(a.deck)-DECKS.indexOf(b.deck))||a.zone.localeCompare(b.zone));let addr=0,cid=0;const bom={};const add=(n,q)=>{bom[n]=(bom[n]||0)+q};const per=+PW.perBus||64;
@@ -321,9 +340,9 @@ function powerCalc(){ensurePower();const PW=S.power,der=+PW.derate||0.8;const Z=
   const big=cands[cands.length-1],cap=big.w*der;
   const cs=z.lines.flatMap(L=>circuitsOf(L,cap));for(const c of cs)c.id='C'+(++cid);z.circuits=cs;
   const split=z.lines.filter(L=>{const n=cs.filter(c=>c.L===L&&c.copy===0).length;return n>1}).map(L=>`${L.ref} (${cs.filter(c=>c.L===L&&c.copy===0).length})`);if(split.length)z.warn.push(`Fed in sections (max ${+t.maxRun||5} m per feed): ${split.join(', ')}`);
-  const bins=[];for(const c of cs.slice().sort((a,b)=>b.W-a.W)){let b=bins.find(b=>b.W+c.W<=cap+1e-9);if(!b){b={W:0,cs:[]};bins.push(b)}b.cs.push(c);b.W+=c.W}
+  const bins=packSpatial(z,cs,cap);
   const dec=PW.mode==='driver'?null:PW.decoders.find(d=>d.kind===kind);if(PW.mode!=='driver'&&!dec)z.warn.push(`No ${kind} DALI decoder in the library`);
-  bins.forEach((b,i)=>{const u=cands.find(u=>u.w*der>=b.W)||big;const d={id:z.key+'#'+(i+1),zone:z,u,unit:u.name,unitW:u.w,W:b.W,load:b.W/u.w,circuits:b.cs.sort((a,c)=>a.L.ref.localeCompare(c.L.ref,undefined,{numeric:true})||a.copy-c.copy||a.k-c.k)};
+  bins.forEach((b,i)=>{const u=cands.find(u=>u.w*der>=b.W)||big;const d={id:z.key+'#'+b.idx,zone:z,u,unit:u.name,unitW:u.w,W:b.W,load:b.W/u.w,circuits:b.cs.sort((a,c)=>a.L.ref.localeCompare(c.L.ref,undefined,{numeric:true})||a.copy-c.copy||a.k-c.k)};
    add(u.name,1);if(dec){const ich=b.W/V/(CHN[kind]||1);d.dec=dec;d.decN=Math.max(1,Math.ceil(ich/(+dec.apc||5)));add(dec.name,d.decN)}
    const na=dec?d.decN:1;d.addr=[];for(let j=0;j<na;j++){const a={bus:Math.floor(addr/per)+1,a:addr%per};d.addr.push(a);z.addr.push(a);addr++}
    for(const c of d.circuits)c.d=d;z.drivers.push(d)});
@@ -381,7 +400,7 @@ function schem(){const R=powerCalc();const PW=S.power;const out={drivers:[],cabl
   const e=S.equip[d.id];d.moved=!!(e&&e.sheet===d.sheet);d.x=d.moved?e.x:ax;d.y=d.moved?e.y:ay;L0.push([d.x,d.y]);
   d.unitShort=short(d.unit)+(d.dec?` + ${d.decN}× ${short(d.dec.name)}`:'');out.drivers.push(d);
   for(const c of d.circuits){const amps=c.W/V;if(c.L.sheet!==d.sheet){out.off.push({L:c.L,c,d,p:c.fp});continue}
-   const fp=c.fp;const route=[[d.x,d.y],[fp[0],d.y],fp];const lm=(Math.abs(fp[0]-d.x)+Math.abs(fp[1]-d.y))*mpp(d.sheet)*1.1+0.5;const cb=cableFor(lm,amps,V);
+   const fp=(Math.abs(c.fp2[0]-d.x)+Math.abs(c.fp2[1]-d.y)<Math.abs(c.fp[0]-d.x)+Math.abs(c.fp[1]-d.y))?c.fp2:c.fp;c.feed=fp;const route=[[d.x,d.y],[fp[0],d.y],fp];const lm=(Math.abs(fp[0]-d.x)+Math.abs(fp[1]-d.y))*mpp(d.sheet)*1.1+0.5;const cb=cableFor(lm,amps,V);
    out.cables.push({d,c,L:c.L,route,sheet:d.sheet,m:lm,amps,mm2:cb.a,vd:cb.vd,vdPct:cb.vd/V*100,over:!!cb.over})}}
  const byBus={};for(const d of out.drivers)for(const a of d.addr)(byBus[a.bus]=byBus[a.bus]||[]).push({d,a});
  for(const[b,ds]of Object.entries(byBus)){ds.sort((x,y)=>x.a.a-y.a.a);for(let i=1;i<ds.length;i++){const a=ds[i-1].d,c=ds[i].d;if(a!==c&&a.sheet===c.sheet)out.bus.push({sheet:a.sheet,bus:+b,a,c})}}
