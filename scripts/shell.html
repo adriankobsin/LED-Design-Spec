@@ -17,6 +17,7 @@
     <button id="tRoom" data-s="fx" title="Outline a room with ceiling height and finishes (R)"><i class="ic">▱</i>Draw room</button>
     <button id="tLux" data-s="lux" title="Light levels on the plan in false colour"><i class="ic">◐</i>Lux on plan</button>
     <button id="t3d" data-s="lux" title="Room in 3D with lights, beams and glow"><i class="ic">⬡</i>3D view</button>
+    <button id="tCir" data-s="power" title="Tap or box-select LED lines and fixtures to group them into circuits"><i class="ic">◎</i>Pick circuits</button>
     <button id="tSch" data-s="strips fx lux power" title="Show where every LED driver, fixture driver and PSU goes, with feed cables and DALI bus"><i class="ic">⚡</i>Drivers &amp; PSUs</button>
     <button id="tReg" data-s="power" title="Auto-place every driver next to its nearest strips"><i class="ic">⤨</i>Re-group drivers</button>
     <button id="tEl" data-s="el" title="Single-line diagrams, one sheet per area"><i class="ic">⊞</i>Open schematics</button>
@@ -46,7 +47,7 @@
 <aside class="side">
   <div class="wshead" id="wsHead"></div>
   <div class="tabs vh"><label for="tabSel">Section</label><select id="tabSel" aria-label="Section">
-    <option value="line">Line details</option><option value="dw">Drawings &amp; scale</option><option value="lines">All lines</option><option value="types">Light types &amp; datasheets</option><option value="fx">Fixtures &amp; rooms</option><option value="lux">Lux &amp; 3D</option><option value="power">Power &amp; DALI</option><option value="el">Electrical schematic</option><option value="sum">Totals &amp; export</option><option value="help">How to</option></select></div>
+    <option value="line">Line details</option><option value="dw">Drawings &amp; scale</option><option value="lines">All lines</option><option value="types">Light types &amp; datasheets</option><option value="fx">Fixtures &amp; rooms</option><option value="lux">Lux &amp; 3D</option><option value="cir">Circuits</option><option value="power">Power &amp; DALI</option><option value="el">Electrical schematic</option><option value="sum">Totals &amp; export</option><option value="help">How to</option></select></div>
   <div class="panes">
   <div class="pane" id="p-line"></div>
   <div class="pane" id="p-dw" hidden></div>
@@ -54,6 +55,7 @@
   <div class="pane" id="p-types" hidden></div>
   <div class="pane" id="p-fx" hidden></div>
   <div class="pane" id="p-lux" hidden></div>
+  <div class="pane" id="p-cir" hidden></div>
   <div class="pane" id="p-power" hidden></div>
   <div class="pane" id="p-el" hidden></div>
   <div class="pane" id="p-sum" hidden></div>
@@ -68,6 +70,7 @@
     <h2>4 · Lux &amp; 3D</h2>
     <p class="note"><b>Lux on plan</b> shows light levels in false colour. <b>3D view</b> opens the room with walls at ceiling height and every light in its own colour and beam. Drag lights to move them, switch each light type on, off or dim it, and change exposure.</p>
     <h2>5 · Power &amp; DALI</h2>
+    <p class="note"><b>Circuits</b>: every LED line and fixture starts in an automatic circuit (one per room and light type). Press <b>Pick circuits</b>, tap lines and fixtures (or tick <b>Drag a box to select</b>, or hold Shift and drag), then <b>New circuit from selection</b>. Give it a name, area and type. Each circuit becomes its own DALI group and its own line on the schematic. You can also choose the circuit for one line or fixture in its own panel.</p>
     <p class="note">Drivers are sized and grouped automatically by circuit and by location. <b>Drivers &amp; PSUs</b> shows each driver, its feed cables and the DALI bus; tap a driver to light up the strips it feeds, drag it to its real position and the strips are reassigned. <b>Re-group drivers</b> starts the placement again.</p>
     <h2>6 · Schematics</h2>
     <p class="note">One A3 single-line sheet per area with legend and title block: board, breakers, cables, drivers, DALI modules and loops. Set panels, modules, breakers and cable types here. Download one sheet or all as PDF.</p>

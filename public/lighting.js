@@ -18,7 +18,7 @@ const DEF_FX=[
  {id:'F4',code:'EX-DL-05',name:'Exterior downlight 5 W 3000 K IP65 40°',maker:'',cat:'Downlight',area:'Exterior',w:5,lm:420,cct:3000,cri:90,beam:40,ip:'IP65',cut:60,ctrl:'DALI DT6',drv:'Remote CC driver',ma:350,color:'#1c7ed6'}];
 let selFx=null,selRoom=null,rdraft=null,showLux=false,lastFx=null,tyCat='All',tyLoc='All',tyQ='';
 const S=()=>X.S;
-function ensure(){const s=X.S;if(!s.fxTypes)s.fxTypes=JSON.parse(JSON.stringify(DEF_FX));if(!s.presetLamps){s.presetLamps=1;for(const t of LAMPS)if(!s.fxTypes.some(x=>x.code===t.code)){let n=1;while(s.fxTypes.some(x=>x.id==='F'+n))n++;s.fxTypes.push(Object.assign({},t,{id:'F'+n}))}}if(!s.fxEq)s.fxEq={};if(!s.fx)s.fx=[];if(!s.rooms)s.rooms=[];if(!s.ceil)s.ceil={};if(!s.lux)s.lux={mf:0.8,wp:0.8};if(!s.elec)s.elec={V:230,mcbA:10,maxW:1600,maxDev:12,eff:0.9,dev:'RCBO',cable:'3G1.5 mm²'};{const E=s.elec;if(!E.panels)E.panels=[{id:'P1',tag:'LCC-01',name:'Lighting control cabinet',loc:'Technical room',supply:'From main switchboard',inc:'MCCB 3P 63 A',feeder:'5G16 mm²'}];if(!E.mods)E.mods=[];if(!E.boards)E.boards={};if(!E.cb)E.cb={};if(!E.cDali)E.cDali='2×1.5 mm² DALI, halogen-free marine';if(!E.cFx)E.cFx='2×1.0 mm² halogen-free';if(!E.cLed)E.cLed='2-core, sized for voltage drop';if(!E.nextP)E.nextP=2;if(!E.nextM)E.nextM=1}if(!s.nextFx)s.nextFx=1;if(!s.nextRoom)s.nextRoom=1}
+function ensure(){const s=X.S;if(!s.fxTypes)s.fxTypes=JSON.parse(JSON.stringify(DEF_FX));if(!s.presetLamps){s.presetLamps=1;for(const t of LAMPS)if(!s.fxTypes.some(x=>x.code===t.code)){let n=1;while(s.fxTypes.some(x=>x.id==='F'+n))n++;s.fxTypes.push(Object.assign({},t,{id:'F'+n}))}}if(!s.fxEq)s.fxEq={};if(!s.circuits)s.circuits=[];if(!s.cirMig){s.cirMig=1;migrateZones(s)}if(!s.fx)s.fx=[];if(!s.rooms)s.rooms=[];if(!s.ceil)s.ceil={};if(!s.lux)s.lux={mf:0.8,wp:0.8};if(!s.elec)s.elec={V:230,mcbA:10,maxW:1600,maxDev:12,eff:0.9,dev:'RCBO',cable:'3G1.5 mm²'};{const E=s.elec;if(!E.panels)E.panels=[{id:'P1',tag:'LCC-01',name:'Lighting control cabinet',loc:'Technical room',supply:'From main switchboard',inc:'MCCB 3P 63 A',feeder:'5G16 mm²'}];if(!E.mods)E.mods=[];if(!E.boards)E.boards={};if(!E.cb)E.cb={};if(!E.cDali)E.cDali='2×1.5 mm² DALI, halogen-free marine';if(!E.cFx)E.cFx='2×1.0 mm² halogen-free';if(!E.cLed)E.cLed='2-core, sized for voltage drop';if(!E.nextP)E.nextP=2;if(!E.nextM)E.nextM=1}if(!s.nextFx)s.nextFx=1;if(!s.nextRoom)s.nextRoom=1}
 {const XO=X.XO;for(const k of ['fxs','rooms','el','fxd'])if(XO[k]===undefined)XO[k]=true}
 const ftype=id=>S().fxTypes.find(t=>t.id===id);
 const mppS=si=>X.mpp(si);
@@ -117,7 +117,7 @@ function symSVG(cat,x,y,r,col,sel,aim){const s=`stroke="${sel?'#ff4f00':col}" st
  else if(cat==='Step light')g+=`<rect x="${x-r*.6}" y="${y-r*.25}" width="${r*1.2}" height="${r*.5}" fill="${col}"/>`;
  else g+=`<circle cx="${x}" cy="${y}" r="${r*.3}" fill="${col}"/>`;return g}
 function fxR(si){const z=X.view.z;return Math.max(6,Math.min(15,0.09/mppS(si)*z))}
-HK.overlay=()=>{ensure();const si=cur();let h='';luxLayer();const L=showLux?sheetLux(si):null;
+HK.overlay=()=>{ensure();const si=cur();let h=cirOverlay(si);luxLayer();const L=showLux?sheetLux(si):null;
  for(const r of roomsOn(si)){const sel=r.id===selRoom;const P=r.pts.map(X.W2S);if(P.length<2)continue;
   h+=`<polygon points="${P.map(p=>p.join(',')).join(' ')}" fill="${sel?'rgba(255,79,0,.07)':'rgba(16,110,190,.04)'}" stroke="${sel?'#ff4f00':'#1971c2'}" stroke-width="${sel?2.5:1.6}" stroke-dasharray="7 4"/>`;
   const[x0,y0]=bbox(P);const st=L&&L.rooms[r.id];h+=`<text x="${x0+6}" y="${y0+16}" fill="#1971c2">${esc(r.name)} · ${fmt(+r.ceil||2.4,2)} m${st?' · '+fmt(st.avg,0)+' lx avg':''}</text>`;
@@ -126,6 +126,103 @@ HK.overlay=()=>{ensure();const si=cur();let h='';luxLayer();const L=showLux?shee
   rdraft.forEach(p=>{const s=X.W2S(p);h+=`<circle cx="${s[0]}" cy="${s[1]}" r="4" fill="#1971c2"/>`});
   if(rdraft.length>=2){const m=mppS(si);const A=polyArea(rdraft.concat(c?[c]:[]))*m*m;const s=X.W2S(c||rdraft[rdraft.length-1]);h+=`<text x="${s[0]+12}" y="${s[1]+20}" fill="#1971c2">${fmt(A,2)} m²</text>`}}
  return h};
+
+/* ---------- circuits: user-defined lighting circuits per area (one DALI group / control circuit each) ---------- */
+const CIR_KINDS=['General','Cove / indirect','Low level','Cabinet / display','Feature / accent','Downlights','Wall lights','Step / marker','Lamps (sockets)','Exterior','Sauna / steam','Emergency','Other'];
+const CIR_COL=['#e8590c','#1c7ed6','#2f9e44','#ae3ec9','#f08c00','#0c8599','#d6336c','#5f3dc4','#66a80f','#c92a2a','#1864ab','#862e9c'];
+let cset={lines:new Set(),fx:new Set()},cirBox=false,cirFocus=null,boxR=null;
+function migrateZones(s){const by=new Map();const mk=(z,sheet)=>{z=z.trim();if(!by.has(z)){const i=z.indexOf(' | ');const c={id:newCirId(s),name:i>0?z.slice(i+3):z,area:i>0?z.slice(0,i):'',sheet,kind:''};s.circuits.push(c);by.set(z,c)}return by.get(z)};
+ for(const L of s.lines||[])if(L.zone&&L.zone.trim()&&!L.cir){L.cir=mk(L.zone,L.sheet).id;delete L.zone}
+ for(const f of s.fx||[])if(f.zone&&f.zone.trim()&&!f.cir){f.cir=mk(f.zone,f.sheet).id;delete f.zone}}
+function newCirId(s){s=s||S();let n=1;while(s.circuits.some(c=>c.id==='K'+n))n++;return 'K'+n}
+function cirById(id){return S().circuits.find(c=>c.id===id)||null}
+function lineRoom(L){return L.room||'No room'}
+function itemArea(it,isFx){return isFx?fxRoom(it):lineRoom(it)}
+function cirKindGuess(lines,fx){const cats=new Set(lines.map(L=>L.cat));const fc=new Set(fx.map(f=>(ftype(f.type)||{}).cat));
+ if(lines.length&&!fx.length){if(cats.size===1){const c=[...cats][0];return c==='Ceiling'?'Cove / indirect':c==='Low level'?'Low level':c==='Cabinet'?'Cabinet / display':c==='Sauna / steam'?'Sauna / steam':c==='Wall / vertical'?'Feature / accent':'General'}return 'General'}
+ if(fx.length&&!lines.length){if(fc.size===1){const c=[...fc][0];return c==='Downlight'||c==='Spotlight'?'Downlights':c==='Wall light'?'Wall lights':c==='Step light'?'Step / marker':(c==='Floor lamp'||c==='Table / desk lamp')?'Lamps (sockets)':'General'}return 'General'}
+ return 'General'}
+/* every circuit on a sheet: custom ones plus the automatic room | type groups */
+function circuitsOn(si){const G=new Map();const get=(key,mk)=>{if(!G.has(key))G.set(key,Object.assign({lines:[],fx:[]},mk()));return G.get(key)};
+ for(const c of S().circuits)if(c.sheet===si)get(c.id,()=>({id:c.id,c,auto:false}));
+ for(const L of X.S.lines){if(L.sheet!==si)continue;const c=X.cirOf(L);if(c){get(c.id,()=>({id:c.id,c,auto:false})).lines.push(L)}else{const z=X.zoneOf(L);get('a:'+z,()=>({id:'a:'+z,zone:z,auto:true})).lines.push(L)}}
+ for(const f of S().fx){if(f.sheet!==si)continue;const c=X.cirOf(f);if(c){get(c.id,()=>({id:c.id,c,auto:false})).fx.push(f)}else{const z=fxZone(f);get('a:'+z,()=>({id:'a:'+z,zone:z,auto:true})).fx.push(f)}}
+ const out=[...G.values()];let i=0;
+ for(const g of out){if(g.auto){const k=g.zone.indexOf(' | ');g.area=k>0?g.zone.slice(0,k):'No room';g.name=k>0?g.zone.slice(k+3):g.zone}else{g.area=g.c.area||(g.lines[0]?lineRoom(g.lines[0]):g.fx[0]?fxRoom(g.fx[0]):'No room');g.name=g.c.name;g.zone=g.area+' | '+g.name}
+  g.m=g.lines.reduce((a,L)=>a+X.total(L),0);g.W=g.lines.reduce((a,L)=>a+X.total(L)*(+(X.typ(L.type)||{}).wpm||0),0)+g.fx.reduce((a,f)=>a+(+(ftype(f.type)||{}).w||0),0);
+  g.types=[...new Set(g.lines.map(L=>(X.typ(L.type)||{}).code).concat(g.fx.map(f=>(ftype(f.type)||{}).code)))].filter(Boolean);
+  const ctl=new Set(g.lines.map(L=>{const t=X.typ(L.type)||{};return 'DALI '+(/tun|tw/i.test(t.ctrl||'')?'DT8 TW':/rgbw/i.test(t.ctrl||'')?'DT8 RGBW':/rgb/i.test(t.ctrl||'')?'DT8 RGB':'DT6')+' '+(+t.v||24)+' V'}).concat(g.fx.map(f=>{const t=ftype(f.type)||{};return t.ctrl+(/DALI/.test(t.ctrl)?'':' 230 V')})));g.ctrl=[...ctl];
+  g.kind=(g.c&&g.c.kind)||cirKindGuess(g.lines,g.fx);g.col=(g.c&&g.c.color)||CIR_COL[i%CIR_COL.length];i++}
+ out.sort((a,b)=>a.area.localeCompare(b.area)||(a.auto-b.auto)||a.name.localeCompare(b.name,undefined,{numeric:true}));return out}
+function cirWarn(g){const w=[];if(g.ctrl.length>1)w.push('Mixed control: '+g.ctrl.join(' + ')+'. They share one circuit name but need separate drivers/channels.');
+ if(g.lines.length&&g.fx.length)w.push('LED strips and fixtures together: one DALI group, separate drivers.');
+ const ar=new Set(g.lines.map(lineRoom).concat(g.fx.map(fxRoom)));if(!g.auto&&ar.size>1)w.push('Spans '+ar.size+' rooms: '+[...ar].join(', ')+'.');return w}
+function cirShowing(){return X.tool==='cir'||X.curTab()==='cir'}
+function cirSelect(it,id,dis){const si=it.sheet;const cs=S().circuits.filter(c=>c.sheet===si);const auto=(()=>{const t=it.pts?(X.typ(it.type)||{}).code:(ftype(it.type)||{}).code;return (it.pts?lineRoom(it):fxRoom(it))+' | '+t})();
+ return`<select id="${id}"${dis?' disabled':''}><option value="">Auto · ${esc(auto)}</option>${cs.map(c=>`<option value="${esc(c.id)}"${c.id===it.cir?' selected':''}>${esc((c.area?c.area+' | ':'')+c.name)}</option>`).join('')}${dis?'':'<option value="__new">New circuit…</option>'}</select>`}
+function cirBind(it,id){const e=$('#'+id);if(!e)return;e.onchange=()=>{const v=e.value;if(v==='__new'){const isFx=!it.pts;cirDialog(null,{lines:isFx?[]:[it],fx:isFx?[it]:[]},()=>X.panel());return}X.change(()=>{if(v)it.cir=v;else delete it.cir;delete it.zone})}}
+HK.cirSelect=(L,id)=>cirSelect(L,id,!X.CAN);HK.cirBind=cirBind;
+function cirDialog(c,items,done){const si=cur();const rooms=[...new Set(roomsOn(si).map(r=>r.name).concat(X.S.lines.filter(L=>L.sheet===si).map(lineRoom)).concat(['No room']))];
+ const first=items&&(items.lines[0]||items.fx[0]);const area=c?c.area:(first?(items.lines[0]?lineRoom(items.lines[0]):fxRoom(items.fx[0])):(rooms[0]||'No room'));
+ const kind=c?c.kind:cirKindGuess(items?items.lines:[],items?items.fx:[]);const n=S().circuits.filter(x=>x.sheet===si&&x.area===area).length+1;
+ const name=c?c.name:(kind==='General'?'Circuit '+n:kind+(n>1?' '+n:''));
+ X.dialog(`<h3 style="margin:0 0 8px">${c?'Edit circuit':'New circuit'}</h3>${items?`<p class="note">${items.lines.length} LED line${items.lines.length===1?'':'s'} and ${items.fx.length} fixture${items.fx.length===1?'':'s'} go into this circuit.</p>`:''}
+  <div class="fld" style="grid-template-columns:80px minmax(0,1fr)"><label for="cdN">Name</label><input id="cdN" value="${esc(name)}" required>
+  <label for="cdA">Area</label><input id="cdA" list="cdAL" value="${esc(area)}"><datalist id="cdAL">${rooms.map(r=>`<option value="${esc(r)}">`).join('')}</datalist>
+  <label for="cdK">Type</label><select id="cdK">${opts(CIR_KINDS,kind||'General')}</select>
+  <label for="cdC">Colour</label><input id="cdC" type="color" value="${esc((c&&c.color)||CIR_COL[S().circuits.length%CIR_COL.length])}">
+  <label for="cdT">Notes</label><input id="cdT" value="${esc((c&&c.note)||'')}" placeholder="scene, keypad button…"></div>
+  <div class="row2"><button value="ok" class="pri">${c?'Save':'Create circuit'}</button><button value="cancel" formnovalidate>Cancel</button></div>`,rv=>{
+  if(rv!=='ok')return;const v=id=>(document.getElementById(id)||{}).value||'';const nm=v('cdN').trim();if(!nm)return;
+  X.change(()=>{let k=c;if(!k){k={id:newCirId(),sheet:si};S().circuits.push(k)}Object.assign(k,{name:nm,area:v('cdA').trim()||'No room',kind:v('cdK'),color:v('cdC'),note:v('cdT')});
+   if(items){for(const L of items.lines){L.cir=k.id;delete L.zone}for(const f of items.fx){f.cir=k.id;delete f.zone}}});
+  if(items){cset.lines.clear();cset.fx.clear()}X.toast(`Circuit "${nm}" ${c?'saved':'created'}.`);if(done)done()})}
+function selItems(){return{lines:X.S.lines.filter(L=>cset.lines.has(L.id)),fx:S().fx.filter(f=>cset.fx.has(f.id))}}
+function cirToggleAt(s){const f=hitFx(s);if(f){cset.fx.has(f.id)?cset.fx.delete(f.id):cset.fx.add(f.id);return true}const h=X.pick(s);if(h){cset.lines.has(h.id)?cset.lines.delete(h.id):cset.lines.add(h.id);return true}return false}
+function selectGroup(g,add){if(!add){cset.lines.clear();cset.fx.clear()}for(const L of g.lines)cset.lines.add(L.id);for(const f of g.fx)cset.fx.add(f.id)}
+function cirOverlay(si){if(!cirShowing())return'';let h='';const G=circuitsOn(si);const lbl=[];
+ for(const g of G){const dim=cirFocus&&cirFocus!==g.id;const op=dim?.12:.45;
+  for(const L of g.lines){h+=`<path d="${X.pathD(L,si)}" fill="none" stroke="${esc(g.col)}" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" opacity="${op}" style="pointer-events:none"/>`}
+  for(const f of g.fx){const p=X.W2S([f.x,f.y]);h+=`<circle cx="${p[0]}" cy="${p[1]}" r="${fxR(si)+6}" fill="${esc(g.col)}" opacity="${op}" style="pointer-events:none"/>`}
+  if(!dim){const pts=g.lines.map(L=>L.pts[Math.floor(L.pts.length/2)]).concat(g.fx.map(f=>[f.x,f.y]));if(pts.length){const c=X.W2S([pts.reduce((a,p)=>a+p[0],0)/pts.length,pts.reduce((a,p)=>a+p[1],0)/pts.length]);lbl.push({c,g})}}}
+ for(const L of X.S.lines)if(L.sheet===si&&cset.lines.has(L.id))h+=`<path d="${X.pathD(L,si)}" fill="none" stroke="#111" stroke-width="3" stroke-dasharray="7 5" opacity=".9" style="pointer-events:none"/>`;
+ for(const f of S().fx)if(f.sheet===si&&cset.fx.has(f.id)){const p=X.W2S([f.x,f.y]);h+=`<circle cx="${p[0]}" cy="${p[1]}" r="${fxR(si)+8}" fill="none" stroke="#111" stroke-width="2.5" stroke-dasharray="5 4" style="pointer-events:none"/>`}
+ for(const{c,g}of lbl){const t=esc(g.name+(g.auto?' (auto)':''));const w=t.length*6.2+14;h+=`<g style="pointer-events:none"><rect x="${c[0]-w/2}" y="${c[1]-10}" width="${w}" height="20" rx="10" fill="${esc(g.col)}" opacity=".92"/><text x="${c[0]}" y="${c[1]+4}" text-anchor="middle" fill="#fff" style="font-size:11px;stroke:none">${t}</text></g>`}
+ if(boxR){const a=X.W2S(boxR[0]),b=X.W2S(boxR[1]);h+=`<rect x="${Math.min(a[0],b[0])}" y="${Math.min(a[1],b[1])}" width="${Math.abs(b[0]-a[0])}" height="${Math.abs(b[1]-a[1])}" fill="rgba(255,79,0,.08)" stroke="#ff4f00" stroke-dasharray="6 4" style="pointer-events:none"/>`}
+ return h}
+function paneCir(){const el=$('#p-cir');if(!el)return;const si=cur();const sh=X.META.sheets[si];if(!sh){el.innerHTML='<div class="empty">Open a drawing first.</div>';return}
+ const G=circuitsOn(si);const sel=selItems();const ns=sel.lines.length+sel.fx.length;const custom=S().circuits.filter(c=>c.sheet===si);const picking=X.tool==='cir';
+ const areas=[...new Set(G.map(g=>g.area))];const typesOn=[...new Set(X.S.lines.filter(L=>L.sheet===si).map(L=>'L:'+L.type).concat(S().fx.filter(f=>f.sheet===si).map(f=>'F:'+f.type)))];
+ let h=`<div class="sub">${esc(sh.label)}</div><p class="note">A circuit is one controlled group: one DALI group or dimmer channel, one name on the schematic and the keypads. LED lines and fixtures start in <b>automatic</b> circuits (one per room and light type). Pick items to build your own.</p>
+ ${X.CAN?`<div class="row2"><button id="cPick" class="${picking?'on':''}">${picking?'Picking… tap lines and fixtures':'Pick lines & fixtures'}</button><label class="ck" style="margin:0"><input type="checkbox" id="cBox"${cirBox?' checked':''}> Drag a box to select</label></div>
+ <div class="fld" style="grid-template-columns:90px minmax(0,1fr)"><label for="cByT">Select by type</label><select id="cByT"><option value="">Choose a light type…</option>${typesOn.map(k=>{const t=k[0]==='L'?X.typ(k.slice(2)):ftype(k.slice(2));return t?`<option value="${esc(k)}">${esc(t.code)} · ${esc(k[0]==='L'?'LED strip':t.cat)}</option>`:''}).join('')}</select></div>
+ <div class="cbar${ns?' on':''}"><b>${ns?`${sel.lines.length} LED line${sel.lines.length===1?'':'s'} · ${sel.fx.length} fixture${sel.fx.length===1?'':'s'} selected`:'Nothing selected'}</b>
+  <div class="row2"><button id="cNew" class="pri"${ns?'':' disabled'}>New circuit from selection</button>${custom.length?`<select id="cAdd"${ns?'':' disabled'}><option value="">Move to circuit…</option>${custom.map(c=>`<option value="${esc(c.id)}">${esc((c.area?c.area+' | ':'')+c.name)}</option>`).join('')}</select>`:''}<button id="cAuto"${ns?'':' disabled'}>Back to automatic</button><button id="cClr"${ns?'':' disabled'}>Clear</button></div></div>`:''}`;
+ h+=`<h2>Circuits on this drawing <span class="sub">(${G.length})</span></h2>`;
+ if(!G.length)h+='<div class="empty">No LED lines or fixtures on this drawing yet.</div>';
+ for(const a of areas){const gs=G.filter(g=>g.area===a);const W=gs.reduce((s,g)=>s+g.W,0);
+  h+=`<div class="carea"><div class="cah"><b>${esc(a)}</b><span class="sub">${gs.length} circuit${gs.length===1?'':'s'} · ${fmt(W,0)} W</span>${X.CAN?`<button class="sm" data-aall="${esc(a)}">Select all</button>`:''}</div>`;
+  for(const g of gs){const w=cirWarn(g);const det=[g.lines.length?`${g.lines.length} LED line${g.lines.length===1?'':'s'} · ${fmt(g.m,2)} m`:'',g.fx.length?`${g.fx.length} fixture${g.fx.length===1?'':'s'}`:''].filter(Boolean).join(' · ');
+   h+=`<div class="cc${cirFocus===g.id?' cur':''}" data-cg="${esc(g.id)}"><span class="sw" style="background:${esc(g.col)}"></span><div class="ccb"><div class="cct"><b>${esc(g.name)}</b>${g.auto?'<span class="pill">Auto</span>':`<span class="pill">${esc(g.kind)}</span>`}</div>
+    <div class="sub">${det||'Empty'} · ${fmt(g.W,0)} W</div><div class="sub">${esc(g.types.join(', '))}${g.ctrl.length?' · '+esc(g.ctrl.join(' + ')):''}</div>${g.c&&g.c.note?`<div class="sub">${esc(g.c.note)}</div>`:''}${w.map(x=>`<div class="cw">${esc(x)}</div>`).join('')}
+    <div class="row2"><button class="sm" data-cshow="${esc(g.id)}">${cirFocus===g.id?'Show all':'Show'}</button>${X.CAN?`<button class="sm" data-csel="${esc(g.id)}">Select</button>${g.auto?`<button class="sm" data-cmk="${esc(g.id)}">Make editable</button>`:`<button class="sm" data-ced="${esc(g.id)}">Edit</button><button class="sm" data-cdel="${esc(g.id)}">Ungroup</button>`}`:''}</div></div></div>`}
+  h+='</div>'}
+ h+=`<p class="note">Each circuit becomes its own DALI group in Power &amp; DALI and its own line on the schematic. Drivers are still sized per LED type inside a circuit, so a circuit never mixes 24 V strips on a 230 V channel.</p>`;
+ el.innerHTML=h;const G2=new Map(G.map(g=>[g.id,g]));
+ const q=s=>el.querySelectorAll(s);
+ if($('#cPick'))$('#cPick').onclick=()=>{X.setTool(X.tool==='cir'?'sel':'cir');paneCir()};
+ if($('#cBox'))$('#cBox').onchange=e=>{cirBox=e.target.checked;if(cirBox&&X.tool!=='cir')X.setTool('cir');paneCir()};
+ if($('#cByT'))$('#cByT').onchange=e=>{const k=e.target.value;if(!k)return;if(X.tool!=='cir')X.setTool('cir');const id=k.slice(2);if(k[0]==='L')X.S.lines.filter(L=>L.sheet===si&&L.type===id).forEach(L=>cset.lines.add(L.id));else S().fx.filter(f=>f.sheet===si&&f.type===id).forEach(f=>cset.fx.add(f.id));X.draw();paneCir()};
+ if($('#cNew'))$('#cNew').onclick=()=>cirDialog(null,selItems(),()=>{X.draw();paneCir()});
+ if($('#cAdd'))$('#cAdd').onchange=e=>{const id=e.target.value;if(!id)return;const it=selItems();X.change(()=>{for(const x of it.lines.concat(it.fx)){x.cir=id;delete x.zone}});cset.lines.clear();cset.fx.clear();X.toast('Moved to '+cirById(id).name)};
+ if($('#cAuto'))$('#cAuto').onclick=()=>{const it=selItems();X.change(()=>{for(const x of it.lines.concat(it.fx)){delete x.cir;delete x.zone}});cset.lines.clear();cset.fx.clear()};
+ if($('#cClr'))$('#cClr').onclick=()=>{cset.lines.clear();cset.fx.clear();X.draw();paneCir()};
+ q('[data-aall]').forEach(b=>b.onclick=()=>{if(X.tool!=='cir')X.setTool('cir');cset.lines.clear();cset.fx.clear();for(const g of G.filter(g=>g.area===b.dataset.aall))selectGroup(g,true);X.draw();paneCir()});
+ q('[data-cshow]').forEach(b=>b.onclick=()=>{const g=G2.get(b.dataset.cshow);cirFocus=cirFocus===g.id?null:g.id;if(cirFocus){const pts=g.lines.flatMap(L=>L.pts).concat(g.fx.map(f=>[f.x,f.y]));if(pts.length){const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);const d=1.5/mppS(si);X.zoomBox(Math.min(...xs)-d,Math.min(...ys)-d,Math.max(...xs)+d,Math.max(...ys)+d)}}X.draw();paneCir()});
+ q('[data-csel]').forEach(b=>b.onclick=()=>{if(X.tool!=='cir')X.setTool('cir');selectGroup(G2.get(b.dataset.csel),false);X.draw();paneCir()});
+ q('[data-cmk]').forEach(b=>b.onclick=()=>{const g=G2.get(b.dataset.cmk);cirDialog(null,{lines:g.lines,fx:g.fx},()=>{X.draw();paneCir()})});
+ q('[data-ced]').forEach(b=>b.onclick=()=>cirDialog(cirById(b.dataset.ced),null,()=>{X.draw();paneCir()}));
+ q('[data-cdel]').forEach(b=>b.onclick=()=>{const id=b.dataset.cdel;X.change(()=>{for(const x of X.S.lines.concat(S().fx))if(x.cir===id)delete x.cir;S().circuits=S().circuits.filter(c=>c.id!==id)});if(cirFocus===id)cirFocus=null;X.toast('Circuit removed: its lines and fixtures are back in automatic circuits.')})}
 
 /* ---------- remote fixture drivers / PSUs placed on the plan ---------- */
 let FDC=null,FDK='';
@@ -154,6 +251,8 @@ HK.cands=()=>{const si=cur();const o=[];for(const r of roomsOn(si))o.push(...r.p
 function hitFx(s){const si=cur();const r=fxR(si)+4;let best=null,bd=r;for(const f of fxOn(si)){const p=X.W2S([f.x,f.y]);const d=Math.hypot(p[0]-s[0],p[1]-s[1]);if(d<bd){bd=d;best=f}}return best}
 function hitRoomEdge(s){for(const r of roomsOn(cur())){const P=r.pts.map(X.W2S);if(P.length>2&&edgeDist(s,P)<8)return r}return null}
 HK.down=(ev,w,s,t,tool)=>{ensure();if(!X.CAN)return null;
+ if(tool==='cir'&&(cirBox||ev.shiftKey)){const a=w;X.snapshot();boxR=[a,a];return{k:'ext',moved:false,move:w2=>{boxR=[a,w2]},up:mv=>{const r=boxR;boxR=null;if(!mv)return;X.undoPop();const x0=Math.min(r[0][0],r[1][0]),x1=Math.max(r[0][0],r[1][0]),y0=Math.min(r[0][1],r[1][1]),y1=Math.max(r[0][1],r[1][1]);const inR=p=>p[0]>=x0&&p[0]<=x1&&p[1]>=y0&&p[1]<=y1;const si=cur();
+  for(const L of X.S.lines)if(L.sheet===si&&L.pts.some(inR))cset.lines.add(L.id);for(const f of S().fx)if(f.sheet===si&&inR([f.x,f.y]))cset.fx.add(f.id);if(X.curTab()!=='cir')X.tab('cir')}}}
  const de=t.closest&&t.closest('[data-fd]');if(de&&tool==='sel'){const d=fxDrivers().find(x=>x.key===de.dataset.fd);if(!d)return null;X.snapshot();const p0=fdPos(d);const off=[w[0]-p0[0],w[1]-p0[1]];
   return{k:'ext',moved:false,move:(w2)=>{S().fxEq[d.key]={sheet:d.sheet,x:w2[0]-off[0],y:w2[1]-off[1]}},up:mv=>{if(!mv)X.toast(fdText(d)+' · '+fmt(d.W,1)+' W. Drag it to where the driver will be installed.')}}}
  const fe=t.closest&&t.closest('[data-fx]');if(fe&&(tool==='sel'||tool==='fix')){const f=S().fx.find(x=>x.id===fe.dataset.fx);if(!f)return null;X.snapshot();const off=[w[0]-f.x,w[1]-f.y];
@@ -162,6 +261,7 @@ HK.down=(ev,w,s,t,tool)=>{ensure();if(!X.CAN)return null;
  return null};
 HK.moveTool=(tool,w,ev)=>{if(tool==='fix'){X.setCur(X.snap(w,ev));return true}if(tool==='room'){X.setCur(X.snap(w,ev,rdraft&&rdraft[rdraft.length-1]));return true}return false};
 HK.tap=(tool,w,ev,s,dbl)=>{ensure();
+ if(tool==='cir'){if(cirToggleAt(s)){X.draw();if(X.curTab()!=='cir')X.tab('cir');else paneCir()}return true}
  if(tool==='fix'){if(X.CAN)placeFx(X.snap(w,ev));return true}
  if(tool==='room'){if(!X.CAN)return true;if(!rdraft)rdraft=[];if(dbl&&rdraft.length>=3){finishRoom();return true}const p=X.snap(w,ev,rdraft[rdraft.length-1]);if(rdraft.length>=3){const a=X.W2S(rdraft[0]),b=X.W2S(p);if(Math.hypot(a[0]-b[0],a[1]-b[1])<10){finishRoom();return true}}rdraft.push(p);X.draw();return true}
  if(tool==='sel'){const f=hitFx(s);if(f){selFx=f.id;selRoom=null;X.draw();X.tab('fx');return true}const r=hitRoomEdge(s);if(r){selRoom=r.id;selFx=null;X.draw();X.tab('fx');return true}
@@ -174,7 +274,7 @@ HK.barOn=()=>X.tool==='room'&&rdraft&&rdraft.length>0;HK.barFin=()=>rdraft&&rdra
 HK.finish=()=>{if(X.tool==='room'&&rdraft){finishRoom();return true}return false};
 HK.back=()=>{if(X.tool==='room'&&rdraft){rdraft.pop();if(!rdraft.length)rdraft=null;X.draw();return true}return false};
 HK.cancel=()=>{rdraft=null};
-HK.key=(k,ev)=>{if(ev.ctrlKey||ev.metaKey)return false;
+HK.key=(k,ev)=>{if(ev.ctrlKey||ev.metaKey)return false;if(k==='escape'&&(cset.lines.size||cset.fx.size||cirFocus)){cset.lines.clear();cset.fx.clear();cirFocus=null;X.draw();if(X.curTab()==='cir')paneCir();return true}
  if(k==='d'){X.setTool('fix');return true}if(k==='r'){X.setTool('room');return true}
  if(k==='escape'){if(rdraft){rdraft=null;X.draw();return true}if(X.tool==='fix'||X.tool==='room'){X.setTool('sel');return true}if(selFx||selRoom){selFx=selRoom=null;X.draw();return true}return false}
  if(k==='enter'&&rdraft){finishRoom();return true}
@@ -182,7 +282,7 @@ HK.key=(k,ev)=>{if(ev.ctrlKey||ev.metaKey)return false;
  if((k==='delete'||k==='backspace')&&selFx&&X.CAN){ev.preventDefault();X.change(()=>{S().fx=S().fx.filter(f=>f.id!==selFx);selFx=null});return true}
  if(k==='delete'&&selRoom&&X.CAN){X.change(()=>{S().rooms=S().rooms.filter(r=>r.id!==selRoom);selRoom=null});return true}
  return false};
-HK.toolsUI=tool=>{if(tool!=='room')rdraft=null;const tg=(id,on)=>{const e=$('#'+id);if(e)e.classList.toggle('on',!!on)};tg('tFx',tool==='fix');tg('tRoom',tool==='room');tg('tLux',showLux);X.stage.classList.toggle('sel',tool==='sel')};
+HK.toolsUI=tool=>{if(tool!=='room')rdraft=null;const tg=(id,on)=>{const e=$('#'+id);if(e)e.classList.toggle('on',!!on)};tg('tCir',tool==='cir');tg('tFx',tool==='fix');tg('tRoom',tool==='room');tg('tLux',showLux);X.stage.classList.toggle('sel',tool==='sel')};
 function nextRef(t){const pre=PREF[t.cat]||'FX';let n=0;for(const f of S().fx){const m=new RegExp('^'+pre+'-(\\d+)$').exec(f.ref);if(m)n=Math.max(n,+m[1])}return pre+'-'+String(n+1).padStart(2,'0')}
 function placeFx(p){const t=ftype(lastFx||'')||S().fxTypes[0];if(!t){X.toast('Add a fixture type first under Light types & datasheets.');return}lastFx=t.id;
  const si=cur();const r=roomAt(si,p);const f={id:'X'+S().nextFx,ref:nextRef(t),sheet:si,x:p[0],y:p[1],type:t.id,h:null,tilt:0,rot:0,zone:'',note:''};
@@ -289,11 +389,11 @@ function paneFx(){ensure();const el=$('#p-fx');const si=cur();const f=S().fx.fin
   <label for="ffH">Mounting height m</label><input id="ffH" type="number" step="0.05" min="0" value="${esc(f.h??'')}" placeholder="auto ${fmt(autoH(f),2)}"${dis}>
   <label for="ffTilt">Tilt ° from down</label><input id="ffTilt" type="number" step="5" min="0" max="90" value="${esc(f.tilt||0)}"${dis}><label for="ffRot">Aim direction °</label><input id="ffRot" type="number" step="15" value="${esc(f.rot||0)}"${dis}>
   <label for="ffX">X m</label><input id="ffX" type="number" step="0.01" value="${(f.x*m).toFixed(3)}"${dis}><label for="ffY">Y m</label><input id="ffY" type="number" step="0.01" value="${(f.y*m).toFixed(3)}"${dis}>
-  <label for="ffZone">DALI zone</label><input id="ffZone" value="${esc(f.zone||'')}" placeholder="${esc(fxZone(f))}"${dis}><label for="ffNote">Notes</label><textarea id="ffNote"${dis}>${esc(f.note||'')}</textarea></div>
+  <label for="ffCir">Circuit</label>${cirSelect(f,'ffCir',!X.CAN)}<label for="ffNote">Notes</label><textarea id="ffNote"${dis}>${esc(f.note||'')}</textarea></div>
   <p class="note">Height is measured from the finished floor. Leave it blank to follow the room's ceiling (${fmt(ceilAt(f.sheet,[f.x,f.y]),2)} m here). Aim direction: 0° points up the drawing, 90° to the right. Tilt only matters for spots and step lights.</p>
   <div class="row2">${X.CAN?'<button id="ffDup">Duplicate</button><button id="ffDel">Delete</button>':''}<button id="ff3d">View in 3D</button><button id="ffDone">Done</button></div>`;
   const up=(id,fn)=>{const e=$('#'+id);if(e)e.onchange=()=>X.change(()=>fn(e.value))};
-  up('ffRef',v=>f.ref=v);up('ffType',v=>f.type=v);up('ffH',v=>f.h=v===''?null:+v);up('ffTilt',v=>f.tilt=+v||0);up('ffRot',v=>f.rot=+v||0);up('ffX',v=>f.x=+v/m);up('ffY',v=>f.y=+v/m);up('ffZone',v=>f.zone=v);up('ffNote',v=>f.note=v);
+  up('ffRef',v=>f.ref=v);up('ffType',v=>f.type=v);up('ffH',v=>f.h=v===''?null:+v);up('ffTilt',v=>f.tilt=+v||0);up('ffRot',v=>f.rot=+v||0);up('ffX',v=>f.x=+v/m);up('ffY',v=>f.y=+v/m);cirBind(f,'ffCir');up('ffNote',v=>f.note=v);
   if($('#ffDup'))$('#ffDup').onclick=()=>{const t2=ftype(f.type);const c={...JSON.parse(JSON.stringify(f)),id:'X'+S().nextFx,ref:nextRef(t2),x:f.x+0.6/m};X.change(()=>{S().nextFx++;S().fx.push(c);selFx=c.id})};
   if($('#ffDel'))$('#ffDel').onclick=()=>X.change(()=>{S().fx=S().fx.filter(x=>x.id!==f.id);selFx=null});$('#ff3d').onclick=()=>open3D();$('#ffDone').onclick=()=>{selFx=null;X.draw();X.panel()};return}
  if(r){const L=sheetLux(r.sheet);const st=L.rooms[r.id];const m=mppS(r.sheet);const rs=x=>REFL.map(([v,l])=>`<option value="${v}"${Math.abs(v-(+x))<.001?' selected':''}>${l}</option>`).join('');
@@ -321,7 +421,8 @@ function paneFx(){ensure();const el=$('#p-fx');const si=cur();const f=S().fx.fin
  if($('#nxPlace'))$('#nxPlace').onclick=()=>{lastFx=$('#nxT').value;X.setTool('fix')};if($('#nxRoom'))$('#nxRoom').onclick=()=>X.setTool('room');
  el.querySelectorAll('[data-rm]').forEach(tr=>tr.onclick=()=>{selRoom=tr.dataset.rm;selFx=null;const r=S().rooms.find(x=>x.id===selRoom);const[x0,y0,x1,y1]=bbox(r.pts);X.zoomBox(x0,y0,x1,y1);X.panel()});
  el.querySelectorAll('[data-fid]').forEach(tr=>tr.onclick=()=>{selFx=tr.dataset.fid;selRoom=null;const f=S().fx.find(x=>x.id===selFx);const d=2/mppS(si);X.zoomBox(f.x-d,f.y-d,f.x+d,f.y+d);X.panel()})}
-function fxZone(f){const r=roomAt(f.sheet,[f.x,f.y]);const t=ftype(f.type)||{};return (f.zone&&f.zone.trim())||((r?r.name:'No room')+' | '+(t.code||'?'))}
+function fxRoom(f){const r=roomAt(f.sheet,[f.x,f.y]);return r?r.name:'No room'}
+function fxZone(f){const c=X.cirOf(f);if(c)return (c.area||fxRoom(f))+' | '+c.name;const t=ftype(f.type)||{};return (f.zone&&f.zone.trim())||(fxRoom(f)+' | '+(t.code||'?'))}
 function fillRoom(r,typeId,target,replace){const t=ftype(typeId);if(!t){return}lastFx=typeId;const si=r.sheet,m=mppS(si);const A=polyArea(r.pts)*m*m;if(A<=0)return;
  const keep=S().fx.filter(f=>!(replace&&f.sheet===si&&f.type===typeId&&inPoly([f.x,f.y],r.pts)));const H=+r.ceil||2.4;
  const layout=N=>{const s=Math.sqrt(A/Math.max(1,N))/m;const[x0,y0,x1,y1]=bbox(r.pts);const nx=Math.max(1,Math.round((x1-x0)/s)),ny=Math.max(1,Math.round((y1-y0)/s));const sx=(x1-x0)/nx,sy=(y1-y0)/ny;const out=[];
@@ -342,11 +443,11 @@ function paneLux(){ensure();const el=$('#p-lux');const L=S().lux;const dis=X.CAN
 function toggleLux(){showLux=!showLux;X.toolsUI();if(showLux)$('#luxLeg').innerHTML=legendHTML();X.draw();if(X.curTab()==='lux')X.panel();if(showLux)X.toast('Lux on plan: false colour at the work plane. Draw rooms to include reflected light.')}
 
 /* ---------- toolbar ---------- */
-$('#tFx').onclick=()=>X.setTool('fix');$('#tRoom').onclick=()=>X.setTool('room');$('#tLux').onclick=toggleLux;$('#t3d').onclick=()=>open3D();$('#tEl').onclick=()=>openEl();
+if($('#tCir'))$('#tCir').onclick=()=>{X.setTool(X.tool==='cir'?'sel':'cir');if(X.curTab()!=='cir')X.tab('cir');else paneCir()};$('#tFx').onclick=()=>X.setTool('fix');$('#tRoom').onclick=()=>X.setTool('room');$('#tLux').onclick=toggleLux;$('#t3d').onclick=()=>open3D();$('#tEl').onclick=()=>openEl();
 if($('#dwEdit')){$('#dwEdit').onclick=()=>X.editDrawing(X.sheet);$('#dwRep').onclick=()=>X.pickReplace(X.sheet);$('#dwDel').onclick=()=>X.deleteDrawing(X.sheet);$('#dwAdd').onclick=()=>{X.tab('dw');setTimeout(()=>{const f=$('#dwFile');if(f)f.click()},60)};
  if(!X.CAN){$('#dwRep').hidden=true;$('#dwDel').hidden=true;$('#dwAdd').hidden=true;$('#dwEdit').querySelector('.mt').textContent='Drawing details'}}if($('#tReg'))$('#tReg').onclick=()=>{if(!X.CAN)return;X.change(()=>{X.S.equip={}});X.toast('Drivers re-grouped: each one now feeds the strips nearest to it. Drag a driver to its real location and the strips around it follow.')};if(!X.CAN&&$('#tReg'))$('#tReg').hidden=true;
 if(!X.CAN){$('#tFx').hidden=true;$('#tRoom').hidden=true}
-HK.panel=t=>{ensure();if(t==='types')paneTypesFx();if(t==='fx')paneFx();if(t==='lux')paneLux();if(t==='el')paneEl();
+HK.panel=t=>{ensure();if(t==='cir')paneCir();if(t==='types')paneTypesFx();if(t==='fx')paneFx();if(t==='lux')paneLux();if(t==='el')paneEl();
  if(t==='power'){const el=$('#p-power');const n=S().fx.length;if(n){const W=S().fx.reduce((a,f)=>a+(+(ftype(f.type)||{}).w||0),0);el.insertAdjacentHTML('afterbegin',`<div class="ban">Plus ${n} light fixture${n>1?'s':''} (${fmt(W,0)} W). Their drivers, circuits and DALI addresses are under <b>Schematics</b> (step 6).</div>`)}}};
 
 /* ---------- 3D view ---------- */

@@ -260,14 +260,14 @@ function paneLine(){const el=$('#p-line');const L=S.lines.find(l=>l.id===selId);
  <label for="fRoom">Room / area</label><input id="fRoom" value="${esc(L.room)}">
  <label for="fMult">Multiplier</label><input id="fMult" type="number" min="0" step="1" value="${esc(L.mult)}">
  <label for="fExtra">Extra (m)</label><input id="fExtra" type="number" step="0.01" value="${esc(L.extra)}">
- <label for="fZone">DALI zone</label><input id="fZone" list="zoneList" value="${esc(L.zone||'')}" placeholder="${esc((L.room||'No room')+' | '+typ(L.type).code)}"><datalist id="zoneList">${[...new Set(S.lines.map(zoneOf))].map(z=>`<option value="${esc(z)}">`).join('')}</datalist>
+ <label for="fCir">Circuit</label>${HK.cirSelect?HK.cirSelect(L,'fCir'):''}
  <label for="fNote">Notes</label><textarea id="fNote">${esc(L.note)}</textarea></div>
  <p class="note">Multiplier: identical runs or levels (e.g. 3 treads, 2 bar levels). Extra: vertical drops or lengths not visible on a plan.</p>
  <h2>Segments and corners</h2><table class="segs"><thead><tr><th>#</th><th class="n">Length m</th><th class="n">Bend radius at end (mm)</th></tr></thead><tbody>
  ${sl.map((v,i)=>`<tr class="${i+1===selV?'cur':''}"><td>${i+1}${L.arcs[i]?' curve':''}</td><td class="n">${fmt(v,3)}</td><td class="n">${i<sl.length-1?`<input data-r="${i+1}" type="number" min="0" step="5" value="${esc(L.rad[i+1]||'')}" placeholder="0" aria-label="Bend radius at corner ${i+1}">`:''}</td></tr>`).join('')}</tbody></table>
  <div class="row2"><button id="bZoom">Zoom to line</button><button id="bClose">Close loop</button><button id="bDup">Duplicate</button><button id="bDesel">Done</button><button id="bDel">Delete line</button></div>`;
  const up=(k,f)=>{const e=$('#'+k);e.onchange=()=>change(()=>{L[f]=e.type==='number'?+e.value:e.value;if(f==='type'){L.area=typ(L.type).area||L.area}});};
- up('fRef','ref');up('fType','type');up('fArea','area');up('fCat','cat');up('fDeck','deck');up('fRoom','room');up('fMult','mult');up('fExtra','extra');up('fNote','note');up('fZone','zone');
+ up('fRef','ref');up('fType','type');up('fArea','area');up('fCat','cat');up('fDeck','deck');up('fRoom','room');up('fMult','mult');up('fExtra','extra');up('fNote','note');if(HK.cirBind)HK.cirBind(L,'fCir');
  el.querySelectorAll('[data-r]').forEach(i=>i.onchange=()=>change(()=>{const v=+i.value;if(v>0)L.rad[i.dataset.r]=v;else delete L.rad[i.dataset.r]}));
  $('#bDel').onclick=()=>change(()=>{S.lines=S.lines.filter(l=>l.id!==L.id);selId=null});
  $('#bDup').onclick=()=>change(()=>{const c=JSON.parse(JSON.stringify(L));c.id='L'+S.next++;c.ref=L.ref+'b';c.pts=c.pts.map(p=>[p[0]+10,p[1]+10]);for(const k in c.arcs)c.arcs[k]=[c.arcs[k][0]+10,c.arcs[k][1]+10];S.lines.push(c);selId=c.id});
@@ -306,7 +306,8 @@ function ensurePower(){
   psus:[{name:'PSU 24V 60W',v:24,w:60},{name:'PSU 24V 100W',v:24,w:100},{name:'PSU 24V 150W',v:24,w:150},{name:'PSU 24V 240W',v:24,w:240},{name:'PSU 24V 320W',v:24,w:320},{name:'PSU 24V 480W',v:24,w:480}],
   decoders:[{name:'DALI DT6 CV decoder 1ch 8A',kind:'Single',apc:8},{name:'DALI DT8 Tc CV decoder 2ch 5A/ch',kind:'Tunable',apc:5},{name:'DALI DT8 RGBW CV decoder 4ch 5A/ch',kind:'RGBW',apc:5}]};
 }
-function zoneOf(L){return (L.zone&&L.zone.trim())||((L.room||'No room')+' | '+typ(L.type).code)}
+function cirOf(it){return it&&it.cir?(S.circuits||[]).find(c=>c.id===it.cir)||null:null}
+function zoneOf(L){const c=cirOf(L);if(c)return (c.area||L.room||'No room')+' | '+c.name;return (L.zone&&L.zone.trim())||((L.room||'No room')+' | '+typ(L.type).code)}
 /* circuits: each strip is split into feed sections (by max run per feed and by the largest unit's capacity); sections are packed into drivers/PSUs */
 function polyLenPt(L){let a=0;for(let i=0;i<L.pts.length-1;i++)a+=len(sub(L.pts[i+1],L.pts[i]));return a}
 function pointAlong(L,dist){const P=L.pts;let acc=0;for(let i=0;i<P.length-1;i++){const s=len(sub(P[i+1],P[i]));if(acc+s>=dist){const t=(dist-acc)/(s||1);return add(P[i],mul(sub(P[i+1],P[i]),t))}acc+=s}return P[P.length-1]}
@@ -666,7 +667,7 @@ $('#bShare').onclick=openShare;
 $('#pname').onclick=()=>{if(ROLE!=='owner')return;const n=prompt('Project name',PROJ.name);if(n&&n.trim()){api('PATCH',`/api/projects/${PID}`,{name:n.trim()}).then(()=>{PROJ.name=n.trim();$('#pname').textContent=PROJ.name;document.title=PROJ.name+' · LED takeoff'}).catch(e=>toast(e.message))}};
 
 /* ---------- extension bridge ---------- */
-const X={HK,summary,get showSch(){return showSch},editDrawing,deleteDrawing,pickReplace,get XO(){return XO},get S(){return S},set S(v){S=v},get META(){return META},get PROJ(){return PROJ},get sheet(){return sheet},get view(){return view},get tool(){return tool},get page(){return page},get CAN(){return CAN},get showSch(){return showSch},
+const X={HK,summary,cirOf,pick,pathD,editDrawing,deleteDrawing,pickReplace,get XO(){return XO},get S(){return S},set S(v){S=v},get META(){return META},get PROJ(){return PROJ},get sheet(){return sheet},get view(){return view},get tool(){return tool},get page(){return page},get CAN(){return CAN},get showSch(){return showSch},
  $,esc,fmt,opts,W2S,S2W,mpp,PT,change,snapshot,touch,draw,panel,tab,toast,dialog,setTool,toolsUI,snap,typ,lineLen,total,pieces,pointAlong,polyLenPt,powerCalc,schem,zoneOf,getFileBytes,fileBytes,saveFile,msg,asc,hex,invT,vtOf,apT,openSheet,fit,stage,cfg,PID,DECKS,CATS,undoPop:()=>undo.pop(),setDirty:()=>touch(),curTab:()=>curTab(),setCur:v=>{cur=v},getCur:()=>cur,setHover:v=>{hover=v},queue,zoomBox:(x0,y0,x1,y1)=>{const r=stage.getBoundingClientRect();const w=Math.max(20,x1-x0),h=Math.max(20,y1-y0);const z=Math.min(r.width/w,r.height/h)*0.8;view={z,x:(x0+x1)/2-r.width/2/z,y:(y0+y1)/2-r.height/2/z};queue();draw()}};
 if(window.lightingExt)window.lightingExt(X);window.__LT=X;
 

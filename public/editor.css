@@ -242,3 +242,14 @@ button.ib{width:36px;padding:0;font-size:17px;font-weight:600}
 .ws .bar .grp{flex:none;flex-wrap:nowrap}.ws .save{flex:none}.ws .ptitle{max-width:200px}
 .ws .tools{flex:1 1 0}
 @media(min-width:821px){.ws .bar .sp{display:none}}
+/* circuits pane */
+.cbar{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:10px 0;background:var(--sheet)}
+.cbar.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 7%,var(--panel))}
+.cbar .row2{margin:6px 0 0}.cbar select{flex:1;min-height:36px;font-size:14px}
+.carea{border:1px solid var(--line);border-radius:10px;margin:10px 0;overflow:hidden}
+.cah{display:flex;align-items:center;gap:8px;padding:8px 10px;background:color-mix(in srgb,var(--ink) 5%,transparent)}.cah b{flex:1;min-width:0}
+.cc{display:grid;grid-template-columns:14px minmax(0,1fr);gap:10px;padding:9px 10px;border-top:1px solid var(--line)}
+.cc.cur{background:color-mix(in srgb,var(--acc) 9%,transparent)}
+.cc .sw{width:14px;height:14px;margin-top:3px;border-radius:4px}
+.cct{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.cct .pill{font-size:11px;border:1px solid var(--line);border-radius:99px;padding:0 7px;color:var(--mute)}
+.cc .row2{margin:6px 0 0}.cw{font-size:12px;color:#b35c00;margin-top:3px}

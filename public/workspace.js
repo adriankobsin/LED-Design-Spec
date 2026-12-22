@@ -17,8 +17,8 @@ const STEPS=[
   hint:'Check light levels per room and walk the space in 3D. Dim or switch each light type to judge the scene.',
   panes:[['lux','Lux & 3D']]},
  {id:'power',label:'Power',title:'Power & DALI',icon:I('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'),
-  hint:'Drivers are sized and grouped by circuit and location. Tap a driver on the plan to see what it feeds; drag it to move it.',
-  panes:[['power','Drivers & DALI']]},
+  hint:'Group LED lines and fixtures into circuits per area, then check the drivers sized for each circuit. Tap a driver on the plan to see what it feeds.',
+  panes:[['cir','Circuits'],['power','Drivers & DALI']]},
  {id:'el',label:'Schematics',title:'Electrical schematics',icon:I('<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M7 9h4v6h6M7 15h2M15 9h2"/><circle cx="17" cy="15" r="1"/>'),
   hint:'Single-line sheets per area: boards, breakers, cables, drivers and DALI. Set panels, modules and breakers here.',
   panes:[['el','Schematic settings']]},
@@ -58,7 +58,7 @@ function closeOverlays(next){if(next!=='lux'){const b=$('#c3x');if(b&&!$('#v3d')
 
 function go(id,opts={}){if(!BY[id])return;const prev=step;if(prev!==id)closeOverlays(id);step=id;try{localStorage.setItem(LS,id)}catch(e){}
  const s=BY[id];const want=sub[id]&&s.panes.some(([p])=>p===sub[id])?sub[id]:s.panes[0][0];
- const L=LT();if(L&&prev!==id&&!opts.keepTool){try{if(L.tool!=='sel'&&!(id==='strips'&&L.tool==='draw')&&!(id==='fx'&&(L.tool==='fix'||L.tool==='room'))&&!(id==='dw'&&L.tool==='cal'))L.setTool('sel')}catch(e){}}
+ const L=LT();if(L&&prev!==id&&!opts.keepTool){try{if(L.tool!=='sel'&&!(id==='strips'&&L.tool==='draw')&&!(id==='fx'&&(L.tool==='fix'||L.tool==='room'))&&!(id==='dw'&&L.tool==='cal')&&!(id==='power'&&L.tool==='cir'))L.setTool('sel')}catch(e){}}
  if(!opts.noPane)openPane(want);
  if(prev!==id&&!opts.auto){const sb=$('#tSch');if(id==='power'&&sb&&!sb.classList.contains('on')){sb.click()}
   if(id==='el'&&$('#vel').hidden&&cnt().strips+cnt().fx>0)setTimeout(()=>$('#tEl').click(),30)}
