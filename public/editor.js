@@ -551,7 +551,10 @@ function rowsOut(){const al=+S.allowance||0;return filtLines().sort((a,b)=>a.ref
 function csv(){const R=rowsOut();if(!R.length)return'No lines';const h=Object.keys(R[0]);const q=v=>{v=String(v);return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};return[h.map(q).join(',')].concat(R.map(r=>h.map(k=>q(r[k])).join(','))).join('\n')}
 function saveFile(name,data){const b=data instanceof Blob?data:new Blob([data]);const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);msg('Downloaded '+name)}
 function exportX(){if(!window.XLSX){msg('Excel library did not load.');return}const wb=XLSX.utils.book_new();const LS=filtLines();let n=0;const app=(rows,name)=>{const ws=XLSX.utils.json_to_sheet(rows.length?rows:[{'-':'none'}]);if(rows[0])ws['!cols']=Object.keys(rows[0]).map(k=>({wch:Math.max(10,Math.min(48,k.length+4))}));XLSX.utils.book_append_sheet(wb,ws,name);n++};
+ {const FR=HK.xlsxAll?HK.xlsxAll(XO):[];if(FR.length&&(XO.lines||XO.fxs)){const all=(XO.lines?rowsOut():[]).map(r=>({Item:'LED strip',Ref:r.Ref,Type:r['LED type'],Description:r.Description,Kind:r.Category,Location:r.Location,Deck:r.Deck,Room:r.Room,Qty:1,'Length (m)':r['Total (m)'],'Load (W)':r['Load (W)'],Circuit:r['DALI zone'],Sheet:r.Sheet,Notes:r.Notes||''})).concat(FR.map(r=>({Item:'Fixture',Ref:r.Ref,Type:r['Fixture type'],Description:r.Description,Kind:r.Kind,Location:r.Location,Deck:r.Deck,Room:r.Room,Qty:1,'Length (m)':'','Load (W)':r['Power (W)'],Circuit:r.Circuit,Sheet:r.Sheet,Notes:r.Notes||''})));
+  all.sort((a,b)=>String(a.Deck).localeCompare(String(b.Deck))||String(a.Room).localeCompare(String(b.Room))||a.Item.localeCompare(b.Item)||String(a.Ref).localeCompare(String(b.Ref),undefined,{numeric:true}));app(all,'All lights')}}
  if(XO.lines)app(rowsOut(),'LED strips');
+ if(HK.xlsxFx)HK.xlsxFx(app,XO);
  withLines(LS,()=>{const al=+S.allowance||0;
   if(XO.totals)app(totals().map(x=>({'LED type':x.t.code,Description:x.t.name,Location:x.t.area,IP:x.t.ip,CCT:x.t.cct,Lines:x.n,'Total (m)':+x.m.toFixed(2),'Order incl. allowance (m)':+(x.m*(1+al)).toFixed(1),'W/m':x.t.wpm,'Load (W)':Math.round(x.m*(+x.t.wpm||0))})),'Totals by type');
   if(XO.power)app(powerRows(),'Power & DALI');
@@ -561,7 +564,7 @@ function exportX(){if(!window.XLSX){msg('Excel library did not load.');return}co
  if(XO.libs){ensurePower();app(S.power.drivers.map(d=>({Type:'DALI driver',Name:d.name,Kind:d.kind,V:d.v,W:d.w})).concat(S.power.psus.map(d=>({Type:'PSU',Name:d.name,Kind:'',V:d.v,W:d.w}))).concat(S.power.decoders.map(d=>({Type:'Decoder',Name:d.name,Kind:d.kind,V:'',W:'',  'A per ch':d.apc}))),'Library')}
  if(HK.xlsx)HK.xlsx(app,XO);
  if(!n){msg('Pick at least one table for Excel.');return}
- const buf=XLSX.write(wb,{bookType:'xlsx',type:'array'});saveFile(PNAME()+' LED takeoff.xlsx',new Blob([buf]))}
+ const buf=XLSX.write(wb,{bookType:'xlsx',type:'array'});saveFile(PNAME()+((S.fx||[]).length?' Lighting schedule.xlsx':' LED takeoff.xlsx'),new Blob([buf]))}
 
 /* ---------- drawings (sheets) ---------- */
 const PAPERS={A0:[3370,2384],A1:[2384,1684],A2:[1684,1191],A3:[1191,842],A4:[842,595]};
