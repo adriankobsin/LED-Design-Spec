@@ -37,7 +37,7 @@ const S=()=>{try{return LT().S}catch(e){return null}};
 const cnt=()=>{const s=S(),L=LT();if(!s||!L)return{};let sh=0;try{sh=L.META.sheets.length}catch(e){}return{dw:sh,strips:s.lines.length,fx:(s.fx||[]).length+(s.rooms||[]).length}};
 
 function rail(){const r=$('#rail');if(!r)return;const c=cnt();
- const NUM=STEPS.filter(s=>!s.extra);r.innerHTML=NUM.map((s,i)=>`<button data-step="${s.id}" class="${s.id===step?'on':''}" aria-current="${s.id===step?'step':'false'}" title="${s.title} (Alt+${i+1})"><span class="rn">${i+1}</span>${c[s.id]?`<span class="rb ok">${c[s.id]>99?'99+':c[s.id]}</span>`:''}${s.icon}<span class="rl">${s.label}</span></button>`).join('')+`<span class="rsp"></span>`+STEPS.filter(s=>s.extra).map(s=>`<button data-step="${s.id}" class="${s.id===step?'on':''}" title="${s.title}">${s.icon}<span class="rl">${s.label}</span></button>`).join('');
+ const NUM=STEPS.filter(s=>!s.extra);const XT=STEPS.filter(s=>s.extra).map(s=>`<button data-step="${s.id}" class="${s.id===step?'on':''}" title="${s.title}" aria-current="${s.id===step?'step':'false'}">${s.icon}<span class="rl">${s.label}</span></button>`).join('')+'<span class="rdiv"></span>';r.innerHTML=XT+NUM.map((s,i)=>`<button data-step="${s.id}" class="${s.id===step?'on':''}" aria-current="${s.id===step?'step':'false'}" title="${s.title} (Alt+${i+1})"><span class="rn">${i+1}</span>${c[s.id]?`<span class="rb ok">${c[s.id]>99?'99+':c[s.id]}</span>`:''}${s.icon}<span class="rl">${s.label}</span></button>`).join('');
  r.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>go(b.dataset.step))}
 
 function head(){const s=BY[step],i=STEPS.indexOf(s);const h=$('#wsHead');if(!h)return;const cur=$('#tabSel').value;
