@@ -295,13 +295,21 @@ function paneTypes(){ensurePower();const el=$('#p-types');const showT=t=>!HK.str
  $('#tAddI').onclick=()=>addT('Interior');$('#tAddE').onclick=()=>addT('Exterior')}
 /* ---------- power, PSU & DALI ---------- */
 const CTRL=['Single','Tunable','RGBW'];const CHN={Single:1,Tunable:2,RGBW:4};
+const LTECH_LM={
+ 'Single|75':{part:'LM-75-24-G1D2',dt:'DALI-2 DT6',ch:1,iout:'3.13 A',size:'293×43×30 mm'},'Single|100':{part:'LM-100-24-G1D2',dt:'DALI-2 DT6',ch:1,iout:'4.17 A',size:'293×43×30 mm'},
+ 'Single|150':{part:'LM-150-24-G1D2',dt:'DALI-2 DT6',ch:1,iout:'6.25 A',size:'352×43×30 mm'},'Single|240':{part:'LM-240-24-G1D2',dt:'DALI-2 DT6',ch:1,iout:'10 A',size:'380×49.5×30 mm'},'Single|36':{part:'LM-36-24-G1D2',dt:'DALI-2 DT6',ch:1,iout:'1.5 A',size:'210×43×30 mm'},
+ 'Tunable|75':{part:'LM-75-24-G2D2',dt:'DALI-2 DT8 Tc',ch:2,iout:'3.13 A',size:'292×43×30 mm'},'Tunable|100':{part:'LM-100-24-G2D2',dt:'DALI-2 DT8 Tc',ch:2,iout:'4.17 A',size:'293×43×30 mm'},
+ 'Tunable|150':{part:'LM-150-24-G2D2',dt:'DALI-2 DT8 Tc',ch:2,iout:'6.25 A',size:'352×43×30 mm'},'Tunable|240':{part:'LM-240-24-G2D2',dt:'DALI-2 DT8 Tc',ch:2,iout:'10 A',size:''},
+ 'RGBW|150':{part:'LM-150-24-G4K3',dt:'DALI-2 DT8 RGBW / DMX',ch:4,iout:'1.56 A/ch',size:'352×43×30 mm'}};
+function drvInfo(d){if(!d)return{};const k=(d.kind||'Single')+'|'+(+d.w||0);const L=+d.v===24?LTECH_LM[k]:null;return{maker:d.maker||(L?'LTECH':''),part:d.part||(L?L.part:''),dt:d.dt||(L?L.dt:(d.kind==='Tunable'?'DALI DT8 Tc':d.kind==='RGBW'?'DALI DT8 RGBW':'DALI DT6')),ch:d.ch||(L?L.ch:(d.kind==='RGBW'?4:d.kind==='Tunable'?2:1)),iout:d.iout||(L?L.iout:(d.v&&d.w?fmt(d.w/d.v,2)+' A':'')),size:d.size||(L?L.size:''),ip:d.ip||'IP20',vin:d.vin||'220–240 V AC',v:+d.v||24,w:+d.w||0}}
 function ensurePower(){
  const dflt={Tunable:{T1:1,T3:1}};
  if(!S.presetRGBW){S.presetRGBW=1;if(!S.types.some(t=>t.code==='WET-NEON-RGBW')){let n=1;while(S.types.some(t=>t.id==='T'+n))n++;S.types.push(Object.assign({id:'T5',code:'WET-NEON-RGBW',name:'RGBW neon flex 24 V, IP68 sauna / steam rated',area:'Interior',wpm:14.4,lmpm:420,ip:'IP68',cct:'RGB + 3000 K',color:'#c2255c',ctrl:'RGBW',v:24,maxRun:5,note:'High-temperature silicone neon rated for sauna use; mount drivers outside the hot room'},{id:'T'+n}))}}
  for(const t of S.types){if(!t.ctrl)t.ctrl=(/TW|tunable/i.test(t.code+t.name))?'Tunable':(/RGB/i.test(t.code+t.name)?'RGBW':'Single');if(!t.v)t.v=24;if(!t.maxRun)t.maxRun=5}
- if(!S.power)S.power={mode:'driver',derate:0.8,perBus:64,
+ if(S.power&&!S.power.makerMig){S.power.makerMig=1;for(const d of S.power.drivers||[]){const I=drvInfo(d);if(!d.maker&&I.maker){d.maker=I.maker;d.part=I.part}}}
+ if(!S.power)S.power={mode:'driver',makerMig:1,derate:0.8,perBus:64,
   drivers:[
-   {name:'DALI DT6 CV driver 24V 1ch 60W',kind:'Single',v:24,w:60},{name:'DALI DT6 CV driver 24V 1ch 100W',kind:'Single',v:24,w:100},{name:'DALI DT6 CV driver 24V 1ch 150W',kind:'Single',v:24,w:150},{name:'DALI DT6 CV driver 24V 1ch 240W',kind:'Single',v:24,w:240},
+   {name:'DALI DT6 CV driver 24V 1ch 75W',kind:'Single',v:24,w:75,maker:'LTECH',part:'LM-75-24-G1D2'},{name:'DALI DT6 CV driver 24V 1ch 100W',kind:'Single',v:24,w:100,maker:'LTECH',part:'LM-100-24-G1D2'},{name:'DALI DT6 CV driver 24V 1ch 150W',kind:'Single',v:24,w:150},{name:'DALI DT6 CV driver 24V 1ch 240W',kind:'Single',v:24,w:240},
    {name:'DALI DT8 Tc CV driver 24V 2ch 75W',kind:'Tunable',v:24,w:75},{name:'DALI DT8 Tc CV driver 24V 2ch 150W',kind:'Tunable',v:24,w:150},{name:'DALI DT8 Tc CV driver 24V 2ch 240W',kind:'Tunable',v:24,w:240},
    {name:'DALI DT8 RGBW CV driver 24V 4ch 150W',kind:'RGBW',v:24,w:150},{name:'DALI DT8 RGBW CV driver 24V 4ch 240W',kind:'RGBW',v:24,w:240}],
   psus:[{name:'PSU 24V 60W',v:24,w:60},{name:'PSU 24V 100W',v:24,w:100},{name:'PSU 24V 150W',v:24,w:150},{name:'PSU 24V 240W',v:24,w:240},{name:'PSU 24V 320W',v:24,w:320},{name:'PSU 24V 480W',v:24,w:480}],
@@ -403,7 +411,7 @@ function panePower(){const el=$('#p-power');const R=powerCalc(),PW=S.power;
  ${(()=>{const SC=schem();if(!SC.drivers.length)return'<div class="empty">No drivers yet.</div>';const byC=new Map(SC.cables.map(c=>[c.c,c]));return`<p class="note">${SC.drivers.length} ${S.power.mode==='driver'?'drivers':'PSUs'} feeding ${SC.drivers.reduce((a,d)=>a+d.circuits.length,0)} circuits.</p>`+SC.drivers.map(d=>`<div class="sheetc"><b>${esc(d.tag)}</b> · ${esc(d.unitShort)} <span class="sub">· ${fmt(d.W,0)} W · ${fmt(d.load*100,0)}% · ${esc(d.addr.map(a=>'Bus '+a.bus+' A'+a.a).join(', '))}</span><div class="sub">${esc(d.zone.zone)} · on ${esc((META.sheets[d.sheet]||{}).label||'')}${d.moved?' · moved by you':' · auto-placed'}</div>
  <div class="scroll"><table><thead><tr><th>Circuit</th><th>Line</th><th class="n">Strip m</th><th class="n">W</th><th class="n">Cable m</th><th class="n">mm²</th><th class="n">Drop</th></tr></thead><tbody>${d.circuits.map(c=>{const cb=byC.get(c);return`<tr><td>${esc(c.id)}</td><td>${esc(c.L.ref)}${c.n>1?` <span class="sub">${c.k+1}/${c.n}</span>`:''}${c.copies>1?` <span class="sub">×${c.copy+1}</span>`:''}</td><td class="n">${fmt(c.m,2)}</td><td class="n">${fmt(c.W,0)}</td><td class="n">${cb?fmt(cb.m,1):'other sheet'}</td><td class="n">${cb?cb.mm2:''}</td><td class="n"${cb&&cb.over?' style="color:#d33"':''}>${cb?fmt(cb.vdPct,1)+'%':''}</td></tr>`}).join('')}</tbody></table></div></div>`).join('')})()}
  <h2>Driver and PSU library</h2><p class="note">Edit to match the products you'll supply. Kind must match the LED type's control (Single, Tunable, RGBW).</p>
- ${libTable('drivers',['name','kind','v','w'],['Name','Kind','V','W'])}
+ ${libTable('drivers',['maker','part','name','kind','v','w'],['Make','Part no.','Name','Kind','V','W'])}
  <div class="row2"><button id="addDrv">Add driver</button></div>
  ${libTable('psus',['name','v','w'],['Name','V','W'])}<div class="row2"><button id="addPsu">Add PSU</button></div>
  ${libTable('decoders',['name','kind','apc'],['Name','Kind','A per ch'])}<div class="row2"><button id="addDec">Add decoder</button></div>`;
@@ -411,8 +419,8 @@ function panePower(){const el=$('#p-power');const R=powerCalc(),PW=S.power;
  $('#schOn').onclick=()=>{showSch=!showSch;toolsUI();draw();panePower()};if($('#schReset'))$('#schReset').onclick=()=>change(()=>{S.equip={}});
  el.querySelectorAll('[data-lib]').forEach(i=>i.onchange=()=>change(()=>{const o=PW[i.dataset.lib][+i.dataset.i];o[i.dataset.f]=i.type==='number'?+i.value:i.value}));
  el.querySelectorAll('[data-libdel]').forEach(b=>b.onclick=()=>change(()=>PW[b.dataset.libdel].splice(+b.dataset.i,1)));
- $('#addDrv').onclick=()=>change(()=>PW.drivers.push({name:'New DALI driver',kind:'Single',v:24,w:100}));$('#addPsu').onclick=()=>change(()=>PW.psus.push({name:'New PSU',v:24,w:100}));$('#addDec').onclick=()=>change(()=>PW.decoders.push({name:'New decoder',kind:'Single',apc:5}))}
-function libTable(lib,fs,hd){return`<div class="scroll"><table class="ty"><thead><tr>${hd.map(h=>`<th>${h}</th>`).join('')}<th></th></tr></thead><tbody>${S.power[lib].map((o,i)=>`<tr>${fs.map(f=>`<td>${f==='kind'?`<select data-lib="${lib}" data-i="${i}" data-f="kind" aria-label="Kind">${opts(CTRL,o.kind)}</select>`:`<input data-lib="${lib}" data-i="${i}" data-f="${f}" ${f==='name'?'':'type="number" step="1"'} value="${esc(o[f])}" aria-label="${f}">`}</td>`).join('')}<td><button data-libdel="${lib}" data-i="${i}" aria-label="Remove">×</button></td></tr>`).join('')}</tbody></table></div>`}
+ $('#addDrv').onclick=()=>change(()=>PW.drivers.push({name:'New DALI driver',kind:'Single',v:24,w:100,maker:'',part:''}));$('#addPsu').onclick=()=>change(()=>PW.psus.push({name:'New PSU',v:24,w:100}));$('#addDec').onclick=()=>change(()=>PW.decoders.push({name:'New decoder',kind:'Single',apc:5}))}
+function libTable(lib,fs,hd){return`<div class="scroll"><table class="ty"><thead><tr>${hd.map(h=>`<th>${h}</th>`).join('')}<th></th></tr></thead><tbody>${S.power[lib].map((o,i)=>`<tr>${fs.map(f=>`<td>${f==='kind'?`<select data-lib="${lib}" data-i="${i}" data-f="kind" aria-label="Kind">${opts(CTRL,o.kind)}</select>`:`<input data-lib="${lib}" data-i="${i}" data-f="${f}" ${['name','maker','part'].includes(f)?'':'type="number" step="1"'} value="${esc(o[f])}" aria-label="${f}">`}</td>`).join('')}<td><button data-libdel="${lib}" data-i="${i}" aria-label="Remove">×</button></td></tr>`).join('')}</tbody></table></div>`}
 function powerRows(){const R=powerCalc();return R.zones.map(z=>({Zone:z.zone,Deck:z.deck,'LED type':z.t.code,Control:z.t.ctrl,Lines:z.lines.map(l=>l.ref).join(' '),'Length (m)':+z.m.toFixed(2),'Load (W)':Math.round(z.W),'Current (A)':+z.A.toFixed(2),Units:z.units.map(u=>u.q+' x '+u.name).join('; '),'Loading %':z.load?Math.round(z.load*100):'','DALI':addrTxt(z),Notes:z.warn.join('; ')}))}
 
 /* ---------- marked-up PDF ---------- */
@@ -561,7 +569,7 @@ function exportX(){if(!window.XLSX){msg('Excel library did not load.');return}co
   if(XO.cables)app(cableRows(),'Circuits & cables');
   if(XO.bom){const BR=powerCalc();app(Object.entries(BR.bom).map(([k,v])=>({Item:k,Qty:v})).concat([{Item:'Total LED load (W)',Qty:Math.round(BR.W)},{Item:'DALI addresses',Qty:BR.addr}]),'Drivers BOM')}});
  if(XO.types)app(S.types.map(t=>({Code:t.code,Description:t.name,Location:t.area,'W/m':t.wpm,IP:t.ip,CCT:t.cct,Control:t.ctrl,V:t.v,'Max run per feed (m)':t.maxRun})),'LED types');
- if(XO.libs){ensurePower();app(S.power.drivers.map(d=>({Type:'DALI driver',Name:d.name,Kind:d.kind,V:d.v,W:d.w})).concat(S.power.psus.map(d=>({Type:'PSU',Name:d.name,Kind:'',V:d.v,W:d.w}))).concat(S.power.decoders.map(d=>({Type:'Decoder',Name:d.name,Kind:d.kind,V:'',W:'',  'A per ch':d.apc}))),'Library')}
+ if(XO.libs){ensurePower();app(S.power.drivers.map(d=>{const I=drvInfo(d);return{Type:'DALI driver',Make:I.maker,'Part no.':I.part,Name:d.name,Kind:d.kind,DALI:I.dt,Channels:I.ch,V:d.v,W:d.w,'Output current':I.iout,Size:I.size}}).concat(S.power.psus.map(d=>({Type:'PSU',Name:d.name,Kind:'',V:d.v,W:d.w}))).concat(S.power.decoders.map(d=>({Type:'Decoder',Name:d.name,Kind:d.kind,V:'',W:'',  'A per ch':d.apc}))),'Library')}
  if(HK.xlsx)HK.xlsx(app,XO);
  if(!n){msg('Pick at least one table for Excel.');return}
  const buf=XLSX.write(wb,{bookType:'xlsx',type:'array'});saveFile(PNAME()+((S.fx||[]).length?' Lighting schedule.xlsx':' LED takeoff.xlsx'),new Blob([buf]))}
@@ -671,7 +679,7 @@ $('#bShare').onclick=openShare;
 $('#pname').onclick=()=>{if(ROLE!=='owner')return;const n=prompt('Project name',PROJ.name);if(n&&n.trim()){api('PATCH',`/api/projects/${PID}`,{name:n.trim()}).then(()=>{PROJ.name=n.trim();$('#pname').textContent=PROJ.name;document.title=PROJ.name+' · LED takeoff'}).catch(e=>toast(e.message))}};
 
 /* ---------- extension bridge ---------- */
-const X={HK,summary,cirOf,pick,pathD,editDrawing,deleteDrawing,pickReplace,get XO(){return XO},get S(){return S},set S(v){S=v},get META(){return META},get PROJ(){return PROJ},get sheet(){return sheet},get view(){return view},get tool(){return tool},get page(){return page},get CAN(){return CAN},get showSch(){return showSch},
+const X={HK,summary,drvInfo,cirOf,pick,pathD,editDrawing,deleteDrawing,pickReplace,get XO(){return XO},get S(){return S},set S(v){S=v},get META(){return META},get PROJ(){return PROJ},get sheet(){return sheet},get view(){return view},get tool(){return tool},get page(){return page},get CAN(){return CAN},get showSch(){return showSch},
  $,esc,fmt,opts,W2S,S2W,mpp,PT,change,snapshot,touch,draw,panel,tab,toast,dialog,setTool,toolsUI,snap,typ,lineLen,total,pieces,pointAlong,polyLenPt,powerCalc,schem,zoneOf,getFileBytes,fileBytes,saveFile,msg,asc,hex,invT,vtOf,apT,openSheet,fit,stage,cfg,PID,DECKS,CATS,undoPop:()=>undo.pop(),setDirty:()=>touch(),curTab:()=>curTab(),setCur:v=>{cur=v},getCur:()=>cur,setHover:v=>{hover=v},queue,zoomBox:(x0,y0,x1,y1)=>{const r=stage.getBoundingClientRect();const w=Math.max(20,x1-x0),h=Math.max(20,y1-y0);const z=Math.min(r.width/w,r.height/h)*0.8;view={z,x:(x0+x1)/2-r.width/2/z,y:(y0+y1)/2-r.height/2/z};queue();draw()}};
 if(window.lightingExt)window.lightingExt(X);window.__LT=X;
 

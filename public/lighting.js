@@ -379,7 +379,7 @@ function typeForm(t,title,note,cand){cand=cand||{};const n=(f,l,st,u)=>`<label f
  <label for="tf_cat">Kind</label><select id="tf_cat" data-tf="cat">${opts(FXCATS,t.cat)}</select><label for="tf_area">Location</label><select id="tf_area" data-tf="area">${opts(['Interior','Exterior'],t.area)}</select>
  ${n('w','Power W','0.1',' W')}${n('lm','Lumens lm','1',' lm')}${n('cct','CCT K','100',' K')}${n('cri','CRI','1')}${n('beam','Beam °','1','°')}
  <label for="tf_ip">IP</label><input id="tf_ip" data-tf="ip" value="${esc(t.ip||'')}"${cand.ip&&cand.ip.length>1?' list="dl_ip"':''}>${dl('dl_ip',cand.ip)}
- ${n('cut','Cut-out Ø mm','1',' mm')}<label for="tf_ctrl">Control</label><select id="tf_ctrl" data-tf="ctrl">${opts(FCTRL,t.ctrl)}</select><label for="tf_drv">Driver</label><select id="tf_drv" data-tf="drv">${opts(DRV,t.drv)}</select>
+ ${n('cut','Cut-out Ø mm','1',' mm')}<label for="tf_ctrl">Control</label><select id="tf_ctrl" data-tf="ctrl">${opts(FCTRL,t.ctrl)}</select><label for="tf_drv">Driver</label><select id="tf_drv" data-tf="drv">${opts(DRV,t.drv)}</select><label for="tf_drvMaker">Driver make</label><input id="tf_drvMaker" data-tf="drvMaker" value="${esc(t.drvMaker||'')}" placeholder="e.g. LTECH, Mean Well, Tridonic"><label for="tf_drvPart">Driver part no.</label><input id="tf_drvPart" data-tf="drvPart" value="${esc(t.drvPart||'')}">
  ${n('ma','Drive mA','50',' mA')}<label for="tf_h0">Fixed height m</label><input id="tf_h0" data-tf="h0" type="number" step="0.05" value="${esc(t.h0||'')}" placeholder="ceiling"><label for="tf_color">Colour</label><input id="tf_color" data-tf="color" type="color" value="${esc(t.color||'#e8a33d')}"></div>
  <div class="row2"><button value="ok" class="pri">Save</button><button value="cancel">Cancel</button></div>`}
 function readForm(t){document.querySelectorAll('#dlgF [data-tf]').forEach(i=>{const f=i.dataset.tf;let v=i.value;if(i.type==='number')v=v===''?'':+v;t[f]=v});if(t.h0==='')delete t.h0;return t}
@@ -678,7 +678,7 @@ function elec(){ensure();const E=S().elec;const eff=+E.eff||0.9;const PW=S().pow
  let SC={drivers:[]};try{SC=X.schem()}catch(e){}
  const devs=[];let addrN=0;for(const d of SC.drivers)addrN=Math.max(addrN,...d.addr.map(a=>(a.bus-1)*per+a.a+1),addrN);
  const byCab=new Map((SC.cables||[]).map(c=>[c.c,c]));
- for(const d of SC.drivers){const z=d.zone;const L0=(d.circuits[0]||{}).L||{};const deck=L0.deck||z.deck||((X.META.sheets[d.sheet]||{}).deck)||'';devs.push({tag:d.tag,kind:'led',pnl:L0.pnl||'',model:d.unitShort||d.unit,W:d.W,Win:d.W/eff,deck,zone:z.zone,addr:d.addr.slice(),out:(+z.t.v||24)+' V',col:z.t.color,
+ for(const d of SC.drivers){const z=d.zone;const L0=(d.circuits[0]||{}).L||{};const deck=L0.deck||z.deck||((X.META.sheets[d.sheet]||{}).deck)||'';devs.push({tag:d.tag,kind:'led',info:X.drvInfo((S().power.drivers||[]).find(x=>x.name===d.unit)||d.u||{}),unitW:d.unitW,pnl:L0.pnl||'',model:d.unitShort||d.unit,W:d.W,Win:d.W/eff,deck,zone:z.zone,addr:d.addr.slice(),out:(+z.t.v||24)+' V',col:z.t.color,
   loads:d.circuits.map(c=>{const cb=byCab.get(c);return{sym:'strip',col:z.t.color,m:c.m,W:c.W,ref:c.L.ref,cid:c.id,mm2:cb?cb.mm2:'',len:cb?cb.m:0,txt:`${c.id} → ${c.L.ref}${c.n>1?' sec '+(c.k+1)+'/'+c.n:''}${c.copies>1?' ×'+(c.copy+1):''} · ${fmt(c.m,2)} m · ${fmt(c.W,0)} W${cb?' · 2×'+cb.mm2+' mm²':''}`}})})}
  const groups=new Map();for(const f of S().fx){const t=ftype(f.type);if(!t)continue;const r=roomAt(f.sheet,[f.x,f.y]);const deck=f.deck||(r&&r.deck)||((X.META.sheets[f.sheet]||{}).deck)||'';const pnl=f.pnl||'';const k=deck+'\u0000'+fxZone(f)+'\u0000'+t.id+'\u0000'+pnl;if(!groups.has(k))groups.set(k,{deck,pnl,zone:fxZone(f),t,fx:[]});groups.get(k).fx.push(f)}
  let fd=0,ph=0;const bom={};const addB=(n,q)=>{bom[n]=(bom[n]||0)+q};
@@ -687,7 +687,7 @@ function elec(){ensure();const E=S().elec;const eff=+E.eff||0.9;const PW=S().pow
   if(t.drv==='Integral driver'){for(const f of fl){const a={bus:Math.floor(addrN/per)+1,a:addrN%per};addrN++;devs.push({tag:f.ref,kind:'fx',model:`${t.code} · integral ${t.ctrl} driver`,W:w,Win:w/eff,deck:g.deck,pnl:g.pnl,zone:g.zone,addr:[a],out:'230 V',loads:[load(f)],integral:true})}continue}
   for(let i=0;i<fl.length;i+=nPer){const part=fl.slice(i,i+nPer);const a={bus:Math.floor(addrN/per)+1,a:addrN%per};addrN++;const cv=t.drv==='Remote 24 V CV';
    const model=cv?`${t.ctrl} CV driver 24 V ${Math.ceil(w*part.length/0.8/10)*10} W`:`${t.ctrl} CC driver ${t.ma||'?'} mA ${Math.ceil(w*part.length/0.8)} W`;addB(model,1);
-   devs.push({tag:'FD'+(++fd),kind:'fx',model,W:w*part.length,Win:w*part.length/eff,deck:g.deck,pnl:g.pnl,zone:g.zone,addr:[a],out:cv?'24 V':(t.ma?t.ma+' mA':'CC'),loads:part.map(load)})}}
+   devs.push({tag:'FD'+(++fd),kind:'fx',info:{maker:t.drvMaker||'',part:t.drvPart||'',dt:/DALI/.test(t.ctrl)?t.ctrl:'',ch:1,iout:cv?'':(t.ma?t.ma+' mA CC':''),vin:'220–240 V AC',ip:'',w:cv?Math.ceil(w*part.length/0.8/10)*10:Math.ceil(w*part.length/0.8)},model,W:w*part.length,Win:w*part.length/eff,deck:g.deck,pnl:g.pnl,zone:g.zone,addr:[a],out:cv?'24 V':(t.ma?t.ma+' mA':'CC'),loads:part.map(load)})}}
  const buses=Math.ceil(addrN/per);const dbs=[];const byDeck=new Map();for(const d of devs){const k=(d.deck||'')+'\u0001'+(d.pnl||'');if(!byDeck.has(k))byDeck.set(k,[]);byDeck.get(k).push(d)}
  const dk=k=>k.split('\u0001')[0];const order=[...byDeck.keys()].sort((a,b)=>{const ia=X.DECKS.indexOf(dk(a)),ib=X.DECKS.indexOf(dk(b));return(ia<0?99:ia)-(ib<0?99:ib)||a.localeCompare(b)});
  const areaOf=z=>{const a=String(z||'').split(' | ')[0].trim();return a&&a!=='No room'?a:'General'};for(const d of devs)d.area=areaOf(d.zone);
@@ -729,7 +729,7 @@ function elecBody(EL,parts){const E=S().elec;const used=[...new Set(parts.flatMa
  return{inner:src+bus+boxes+body,w:loadX+440,h:y}}
 function devH(d){return Math.max(56,d.loads.length*15+24)+10}
 /* one sheet per area (room), split into continuation sheets when needed */
-function elecSheets(EL){const E=S().elec;const pre=(E.dwgPrefix||'LT-E').trim();const per=8;const out=[];
+function elecSheets(EL){const E=S().elec;const pre=(E.dwgPrefix||'LT-E').trim();const per=6;const out=[];
  for(const db of EL.dbs){const byA=new Map();for(const c of db.circuits){if(!byA.has(c.area))byA.set(c.area,[]);byA.get(c.area).push(c)}
   for(const[area,cs]of byA){const items=cs.flatMap(c=>c.devs.map(d=>({c,d})));const chunks=[];for(let k=0;k<items.length;k+=per)chunks.push(items.slice(k,k+per));
    chunks.forEach((ch,i)=>out.push({db,area,items:ch,circuits:[...new Set(ch.map(x=>x.c))],part:i+1,parts:chunks.length}))}}
@@ -774,70 +774,69 @@ function iecFrame(inner,M){const F=IEC,K=iecBox();const{L,T,R,B,g,tbT,dl,dr,dt,d
  const xs=[L,L+W*.183,L+W*.47,L+W*.74,L+W*.862,R];for(let i=1;i<5;i++)s+=`<line x1="${xs[i]}" y1="${tbT}" x2="${xs[i]}" y2="${B}" stroke="#111"/>`;
  const lab=(x,y,t)=>`<text x="${x}" y="${y}" font-size="10" fill="#777">${esc(t)}</text>`;const t0=tbT+22;
  const addr=String(E.coAddr||'68 Circular Road, #02-01\nSingapore 049422\nUEN 202605880K · www.waveavi.com').split('\n');
- s+=`<g transform="translate(${xs[0]+14} ${tbT+12}) scale(.9)">${waveLogo(0,0)}</g>`+`<text x="${xs[0]+110}" y="${tbT+38}" font-size="12.5" font-weight="700">${esc(trunc(E.coName||'WAVE AVI PTE. LTD.',24))}</text>${addr.slice(0,3).map((a,i)=>`<text x="${xs[0]+110}" y="${tbT+55+i*13}" font-size="8.8" fill="#555">${esc(trunc(a,34))}</text>`).join('')}<text x="${xs[0]+16}" y="${B-14}" font-size="11" fill="#d11">${esc(trunc(E.status||'Preliminary · not for construction',44))}</text>`;
- s+=lab(xs[1]+12,t0,'Project')+`<text x="${xs[1]+12}" y="${t0+20}" font-size="15" font-weight="700">${esc(trunc(M.project,44))}</text><text x="${xs[1]+12}" y="${t0+40}" font-size="12">${esc(trunc(M.projSub,58))}</text>`+lab(xs[1]+12,t0+66,'Location codes')+`<text x="${xs[1]+12}" y="${t0+84}" font-size="10.5">${esc(trunc(M.loc,78))}</text>`;
- s+=lab(xs[2]+12,t0,'Drawing')+`<text x="${xs[2]+12}" y="${t0+22}" font-size="14" font-weight="700">${esc(trunc(M.title,56))}</text><text x="${xs[2]+12}" y="${t0+42}" font-size="10.5" fill="#555">${esc(trunc(M.desc||'',74))}</text><text x="${xs[2]+12}" y="${t0+84}" font-size="10" fill="#555">Symbols to IEC 60617 · device tags to IEC 81346 · read with the lighting layout drawings</text>`;
- s+=lab(xs[3]+12,t0,'Number')+`<text x="${xs[3]+12}" y="${t0+18}" font-size="12.5" font-weight="700">${esc(M.no)}</text>`+lab(xs[3]+12,t0+44,'Revision')+`<text x="${xs[3]+12}" y="${t0+62}" font-size="12" font-weight="700">${esc(M.rev)} · ${esc(M.date)}</text>`+lab(xs[3]+12,t0+86,'Drawn · checked')+`<text x="${xs[3]+12}" y="${t0+104}" font-size="12" font-weight="700">${esc(trunc(M.drawn,24))}</text>`;
+ s+=`<g transform="translate(${xs[0]+14} ${tbT+8}) scale(.75)">${waveLogo(0,0)}</g>`+`<text x="${xs[0]+100}" y="${tbT+30}" font-size="12" font-weight="700">${esc(trunc(E.coName||'WAVE AVI PTE. LTD.',22))}</text>${addr.slice(0,3).map((a,i)=>`<text x="${xs[0]+14}" y="${tbT+76+i*13}" font-size="9" fill="#555">${esc(trunc(a,40))}</text>`).join('')}<text x="${xs[0]+16}" y="${B-14}" font-size="11" fill="#d11">${esc(trunc(E.status||'Preliminary · not for construction',44))}</text>`;
+ s+=lab(xs[1]+12,t0,'Project')+`<text x="${xs[1]+12}" y="${t0+20}" font-size="14" font-weight="700">${esc(trunc(M.project,46))}</text><text x="${xs[1]+12}" y="${t0+40}" font-size="11">${esc(trunc(M.projSub,62))}</text>`+lab(xs[1]+12,t0+66,'Location codes')+`<text x="${xs[1]+12}" y="${t0+84}" font-size="10">${esc(trunc(M.loc,70))}</text>`;
+ s+=lab(xs[2]+12,t0,'Drawing')+`<text x="${xs[2]+12}" y="${t0+22}" font-size="13.5" font-weight="700">${esc(trunc(M.title,46))}</text><text x="${xs[2]+12}" y="${t0+42}" font-size="10" fill="#555">${esc(trunc(M.desc||'',62))}</text><text x="${xs[2]+12}" y="${t0+80}" font-size="9.5" fill="#555">Symbols to IEC 60617 · device tags to IEC 81346</text><text x="${xs[2]+12}" y="${t0+94}" font-size="9.5" fill="#555">Read with the lighting layout drawings</text>`;
+ s+=lab(xs[3]+12,t0,'Number')+`<text x="${xs[3]+12}" y="${t0+18}" font-size="12" font-weight="700">${esc(trunc(M.no,22))}</text>`+lab(xs[3]+12,t0+44,'Revision')+`<text x="${xs[3]+12}" y="${t0+62}" font-size="12" font-weight="700">${esc(M.rev)} · ${esc(M.date)}</text>`+lab(xs[3]+12,t0+86,'Drawn · checked')+`<text x="${xs[3]+12}" y="${t0+104}" font-size="12" font-weight="700">${esc(trunc(M.drawn,24))}</text>`;
  s+=lab(xs[4]+12,t0,'Sheet')+`<text x="${xs[4]+12}" y="${t0+30}" font-size="26" font-weight="700">${M.sheet} / ${M.total}</text>`+lab(xs[4]+12,t0+60,'Scale')+`<text x="${xs[4]+12}" y="${t0+78}" font-size="12" font-weight="700">None · A3</text>`;
- return`<svg xmlns="http://www.w3.org/2000/svg" width="${PW_}" height="${PH_}" viewBox="0 0 ${PW_} ${PH_}" font-family="Helvetica,Arial,sans-serif" fill="#111"><rect width="${PW_}" height="${PH_}" fill="#fff"/>${s}${inner}</svg>`}
+ return`<svg xmlns="http://www.w3.org/2000/svg" width="${PW_}" height="${PH_}" viewBox="0 0 ${PW_} ${PH_}" font-family="Arial,Helvetica,Liberation Sans,sans-serif" fill="#111"><rect width="${PW_}" height="${PH_}" fill="#fff"/>${s}${inner}</svg>`}
 function iecMeta(sh,title,desc,total,loc){const E=S().elec;const today=new Date();const d=E.revDate||`${today.getDate()} ${today.toLocaleString('en-GB',{month:'short'})} ${today.getFullYear()}`;
  return{project:X.PROJ.name||'Project',projSub:E.projSub||'Lighting control and power distribution',loc:loc||'=LTG lighting · +LDB lighting distribution boards · +ROOM field devices',title,desc,no:sh.no,rev:E.rev||'P1',date:d,drawn:(E.drawn||'Wave-AVI')+(E.checked?' · '+E.checked:''),sheet:sh.idx+1,total}}
 function iecWrap(inner,sh,SH,title,desc){const K=iecBox();const k=Math.min((K.dr-K.dl-8)/PW_,(K.db-K.dt-8)/PH_);return iecFrame(`<g transform="translate(${K.dl+4} ${K.dt+4}) scale(${k})">${inner}</g>`,iecMeta(sh,title,desc,SH.all.length))}
 /* IEC 60617 symbols */
-const iecTerm=(x,y,n,lbl)=>`<circle cx="${x}" cy="${y}" r="3.6" fill="#fff" stroke="#111" stroke-width="1.1"/><text x="${x+6}" y="${y+4}" font-size="9.5">${esc(n)}</text>${lbl?`<text x="${x-10}" y="${y+4}" font-size="10" text-anchor="end" font-weight="600">${esc(lbl)}</text>`:''}`;
+const iecTerm=(x,y,n,lbl)=>`<circle cx="${x}" cy="${y}" r="3.6" fill="#fff" stroke="#111" stroke-width="1.1"/><text x="${x+6}" y="${y+4}" font-size="9">${esc(n)}</text>${lbl?`<text x="${x-10}" y="${y+4}" font-size="10" text-anchor="end" font-weight="600">${esc(lbl)}</text>`:''}`;
 const iecDot=(x,y)=>`<circle cx="${x}" cy="${y}" r="2.6" fill="#111"/>`;
 const iecCable=(x0,x1,y,tag,spec)=>`<ellipse cx="${(x0+x1)/2}" cy="${y}" rx="${(x1-x0)/2+12}" ry="6" fill="none" stroke="#111" stroke-width="1"/><text x="${x1+18}" y="${y-2}" font-size="10.5" font-weight="700">${esc(tag)}</text><text x="${x1+18}" y="${y+11}" font-size="9" fill="#555">${esc(trunc(spec,30))}</text>`;
 const iecLamp=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="#111" stroke-width="1.3"/><line x1="${x-r*.7}" y1="${y-r*.7}" x2="${x+r*.7}" y2="${y+r*.7}" stroke="#111" stroke-width="1.2"/><line x1="${x-r*.7}" y1="${y+r*.7}" x2="${x+r*.7}" y2="${y-r*.7}" stroke="#111" stroke-width="1.2"/>`;
 const iecEarth=(x,y)=>`<line x1="${x}" y1="${y}" x2="${x}" y2="${y+8}" stroke="#111" stroke-width="1"/><line x1="${x-8}" y1="${y+8}" x2="${x+8}" y2="${y+8}" stroke="#111" stroke-width="1.3"/><line x1="${x-5}" y1="${y+11}" x2="${x+5}" y2="${y+11}" stroke="#111" stroke-width="1.1"/><line x1="${x-2.5}" y1="${y+14}" x2="${x+2.5}" y2="${y+14}" stroke="#111"/>`;
 const PEd='stroke-dasharray="10 3 2 3"';
 function iecArea(EL,SH,sh){const E=S().elec;const K=iecBox();const{dl,dr,dt,db}=K;const items=sh.items;const n=items.length;const pre=(E.dwgPrefix||'LT-E').trim();
- const slot=Math.min(200,(dr-dl-150)/Math.max(n,4));const x0=dl+130;const cxOf=i=>x0+slot*(i+.5);
- const yBox=dt+24,yCab=dt+92,yTerm=dt+128,yL=dt+170,yN=dt+188,yPE=dt+206,yDev=dt+262,hDev=82,yDA=dt+396,yX=dt+452,yW=dt+490,yF=dt+520,yFe=db-62;
- let s='',wn=sh.w0||1,en=1,tn=1,xn=1;const notes=[];
- // group consecutive items by circuit
+ const slot=Math.min(240,(dr-dl-150)/Math.max(n,4));const x0=dl+140;const cxOf=i=>x0+slot*(i+.5);
+ const yBox=dt+20,yCab=dt+88,yTerm=dt+124,yL=dt+160,yN=dt+178,yPE=dt+196,yDev=dt+238,hDev=112,yDA=dt+382,yX=dt+432,yW=dt+468,yF=dt+500,yFe=db-62;
+ let s='',wn=1,en=1,tn=1,xn=1;const T9=(x,y,t,o)=>`<text x="${x}" y="${y}" font-size="${(o&&o.fs)||9}"${o&&o.b?' font-weight="700"':''}${o&&o.c?` fill="${o.c}"`:''}${o&&o.a?` text-anchor="${o.a}"`:''}>${esc(t)}</text>`;
  const groups=[];items.forEach((it,i)=>{const g=groups[groups.length-1];if(g&&g.c===it.c)g.b=i;else groups.push({c:it.c,a:i,b:i})});
- groups.forEach((g,gi)=>{const c=g.c;const gx=cxOf(g.a)-slot/2+12;const gr=cxOf(g.b)+slot/2-6;const bw=Math.min(250,Math.max(150,gr-gx-8));const L=`L${gi+1}`,N=`N${gi+1}`;
-  s+=`<rect x="${gx}" y="${yBox}" width="${bw}" height="44" fill="none" stroke="#111" stroke-width="1" stroke-dasharray="6 4"/><text x="${gx+6}" y="${yBox+15}" font-size="10">+${esc(sh.db.tag)} circuit ${esc(c.tag)} · electrical contractor</text><text x="${gx+6}" y="${yBox+32}" font-size="9.5" fill="#555">${esc(protTxt(c.prot))} · ${fmt(c.W,0)} W</text>`;
-  const sx=[gx+22,gx+42,gx+62];const t0=xn;xn+=3;
-  s+=`<line x1="${sx[0]}" y1="${yBox+44}" x2="${sx[0]}" y2="${yL}" stroke="#111"/><line x1="${sx[1]}" y1="${yBox+44}" x2="${sx[1]}" y2="${yN}" stroke="#111"/><line x1="${sx[2]}" y1="${yBox+44}" x2="${sx[2]}" y2="${yPE}" stroke="#111" ${PEd}/>`;
+ groups.forEach((g,gi)=>{const c=g.c;const gx=cxOf(g.a)-slot/2+12;const bw=Math.min(300,Math.max(190,cxOf(g.b)+slot/2-gx-20));
+  s+=`<rect x="${gx}" y="${yBox}" width="${bw}" height="46" fill="none" stroke="#111" stroke-width="1" stroke-dasharray="6 4"/>`+T9(gx+7,yBox+16,trunc(`+${sh.db.tag} circuit ${c.tag} · electrical contractor`,Math.floor(bw/5.4)),{fs:9.5})+T9(gx+7,yBox+33,trunc(`${protTxt(c.prot)} · ${fmt(c.W,0)} W`,Math.floor(bw/5)),{c:'#555'});
+  const sx=[gx+24,gx+56,gx+88];const t0=xn;xn+=3;
+  s+=`<line x1="${sx[0]}" y1="${yBox+46}" x2="${sx[0]}" y2="${yL}" stroke="#111"/><line x1="${sx[1]}" y1="${yBox+46}" x2="${sx[1]}" y2="${yN}" stroke="#111"/><line x1="${sx[2]}" y1="${yBox+46}" x2="${sx[2]}" y2="${yPE}" stroke="#111" ${PEd}/>`;
   s+=iecCable(sx[0],sx[2],yCab,`-W${String(wn++).padStart(2,'0')}`,c.prot.cable)+iecTerm(sx[0],yTerm,t0,'-X1')+iecTerm(sx[1],yTerm,t0+1)+iecTerm(sx[2],yTerm,t0+2);
-  const bx1=cxOf(g.b)+slot/2-14;
-  s+=`<line x1="${sx[0]}" y1="${yL}" x2="${bx1}" y2="${yL}" stroke="#111" stroke-width="1.3"/><line x1="${sx[1]}" y1="${yN}" x2="${bx1}" y2="${yN}" stroke="#111" stroke-width="1.3"/><line x1="${sx[2]}" y1="${yPE}" x2="${bx1}" y2="${yPE}" stroke="#111" stroke-width="1.3" ${PEd}/>`+
-   `<text x="${bx1+4}" y="${yL+4}" font-size="10" font-weight="700">${L}</text><text x="${bx1+4}" y="${yN+4}" font-size="10" font-weight="700">${N}</text><text x="${bx1+4}" y="${yPE+4}" font-size="10" font-weight="700">PE</text>`});
- // DALI loops used on this sheet
- const buses=[...new Set(items.flatMap(it=>it.d.addr.map(a=>a.bus)))].sort((a,b)=>a-b);const yBus=b=>yDA+buses.indexOf(b)*30;
- buses.forEach(b=>{const y=yBus(b),src=EL.busSrc[b];const xe=cxOf(n-1)+slot/2-8;s+=`<line x1="${dl+14}" y1="${y}" x2="${xe}" y2="${y}" stroke="#111" stroke-width="1.1"/><line x1="${dl+14}" y1="${y+10}" x2="${xe}" y2="${y+10}" stroke="#111" stroke-width="1.1"/><text x="${xe+4}" y="${y+3}" font-size="9.5" font-weight="700">DA+</text><text x="${xe+4}" y="${y+13}" font-size="9.5" font-weight="700">DA−</text>`+
-  `<text x="${dl+14}" y="${y-18}" font-size="9.5" font-weight="700">DALI loop ${b}</text><text x="${dl+14}" y="${y-6}" font-size="9" fill="#1c64c8">← ${esc(trunc(src?`-A${src.mi} ${src.mod.model||'DALI module'} · loop ${src.loop}${src.panel?' · '+src.panel.tag:''}`:'DALI bus PSU (unassigned)',40))} /${pre}-01</text>`});
- items.forEach((it,i)=>{const d=it.d,cx=cxOf(i);const gi=groups.findIndex(g=>i>=g.a&&i<=g.b);const T=`-T${tn++}`;const bx=cx-slot/2+16,bw=slot-32;const tL=bx+18,tN=bx+bw/2,tPE=bx+bw-18;
-  const isDev=!d.integral;const out230=/230/.test(d.out||'');
+  const bx1=cxOf(g.b)+slot/2-20;
+  s+=`<line x1="${sx[0]}" y1="${yL}" x2="${bx1}" y2="${yL}" stroke="#111" stroke-width="1.3"/><line x1="${sx[1]}" y1="${yN}" x2="${bx1}" y2="${yN}" stroke="#111" stroke-width="1.3"/><line x1="${sx[2]}" y1="${yPE}" x2="${bx1}" y2="${yPE}" stroke="#111" stroke-width="1.3" ${PEd}/>`+T9(bx1+4,yL+4,`L${gi+1}`,{b:1,fs:10})+T9(bx1+4,yN+4,`N${gi+1}`,{b:1,fs:10})+T9(bx1+4,yPE+4,'PE',{b:1,fs:10})});
+ const buses=[...new Set(items.flatMap(it=>it.d.addr.map(a=>a.bus)))].sort((a,b)=>a-b);const yBus=b=>yDA+buses.indexOf(b)*26;
+ buses.forEach(b=>{const y=yBus(b),src=EL.busSrc[b];const xe=cxOf(n-1)+slot/2-10;s+=`<line x1="${dl+12}" y1="${y}" x2="${xe}" y2="${y}" stroke="#111" stroke-width="1.1"/><line x1="${dl+12}" y1="${y+10}" x2="${xe}" y2="${y+10}" stroke="#111" stroke-width="1.1"/>`+T9(xe+4,y+3,'DA+',{b:1})+T9(xe+4,y+13,'DA−',{b:1});
+  if(buses.indexOf(b)===0||true){s+=T9(dl+12,y-30,`DALI loop ${b}`,{b:1,fs:9.5})+T9(dl+12,y-18,trunc(`← ${src?`-A${src.mi} ${src.mod.model||'DALI module'}`:'DALI bus PSU'}`,26),{c:'#1c64c8',fs:8.5})+T9(dl+12,y-7,trunc(src?`loop ${src.loop}${src.panel?' · '+src.panel.tag:''} /${pre}-01`:`unassigned /${pre}-01`,26),{c:'#1c64c8',fs:8.5})}});
+ items.forEach((it,i)=>{const d=it.d,cx=cxOf(i);const T=`-T${tn++}`;const bx=cx-slot/2+14,bw=slot-28;const tL=bx+20,tN=bx+bw/2,tPE=bx+bw-20;const I=d.info||{};
+  const out230=/230/.test(d.out||'');const ch=Math.floor((bw-12)/5.1);
   s+=`<line x1="${tL}" y1="${yL}" x2="${tL}" y2="${yDev}" stroke="#111"/>${iecDot(tL,yL)}<line x1="${tN}" y1="${yN}" x2="${tN}" y2="${yDev}" stroke="#111"/>${iecDot(tN,yN)}<line x1="${tPE}" y1="${yPE}" x2="${tPE}" y2="${yDev}" stroke="#111" ${PEd}/>${iecDot(tPE,yPE)}`;
-  s+=`<rect x="${bx}" y="${yDev}" width="${bw}" height="${hDev}" fill="#fff" stroke="#111" stroke-width="1.2"/><text x="${bx}" y="${yDev-8}" font-size="11.5" font-weight="700">${T}</text><text x="${bx+bw}" y="${yDev-8}" font-size="9.5" text-anchor="end" fill="#555">${esc(d.tag)}</text>`+
-   `<text x="${tL}" y="${yDev+12}" font-size="8.5" text-anchor="middle">L</text><text x="${tN}" y="${yDev+12}" font-size="8.5" text-anchor="middle">N</text><text x="${tPE}" y="${yDev+12}" font-size="8.5" text-anchor="middle">PE</text>`+
-   `<text x="${bx+7}" y="${yDev+30}" font-size="10.5" font-weight="700">${esc(trunc(d.kind==='led'?`LED driver ${fmt(d.W,0)} W`:(out230?'Phase dimmer channel':'Fixture driver'),26))}</text><text x="${bx+7}" y="${yDev+44}" font-size="9" fill="#555">${esc(trunc(d.model||'',30))}</text><text x="${bx+7}" y="${yDev+57}" font-size="9" fill="#1c64c8">${esc(trunc(d.addr.length?d.addr.map(a=>`DALI ${a.bus}.${a.a}`).join(', '):'no DALI address',30))}</text>`;
-  const oP=bx+18,oM=bx+42,dA=bx+bw-34,dB=bx+bw-16;const ob=yDev+hDev;
-  s+=`<text x="${oP}" y="${ob-5}" font-size="8.5" text-anchor="middle">${out230?'L′':'+'}</text><text x="${oM}" y="${ob-5}" font-size="8.5" text-anchor="middle">${out230?'N':'−'}</text>`;
-  if(d.addr.length){const y=yBus(d.addr[0].bus);s+=`<text x="${dA}" y="${ob-5}" font-size="8" text-anchor="middle">DA</text><text x="${dB}" y="${ob-5}" font-size="8" text-anchor="middle">DA</text><line x1="${dA}" y1="${ob}" x2="${dA}" y2="${y}" stroke="#111"/>${iecDot(dA,y)}<line x1="${dB}" y1="${ob}" x2="${dB}" y2="${y+10}" stroke="#111"/>${iecDot(dB,y+10)}`}
+  s+=`<rect x="${bx}" y="${yDev}" width="${bw}" height="${hDev}" fill="#fff" stroke="#111" stroke-width="1.2"/>`+T9(bx,yDev-7,T,{b:1,fs:11})+T9(bx+bw,yDev-7,d.tag,{a:'end',c:'#555'})+T9(tL,yDev+11,'L',{a:'middle',fs:8})+T9(tN,yDev+11,'N',{a:'middle',fs:8})+T9(tPE,yDev+11,'PE',{a:'middle',fs:8});
+  const mk=(I.maker||I.part)?`${I.maker||''} ${I.part||''}`.trim():'Make / part no. TBC';
+  const l1=d.kind==='led'?`${I.dt||'DALI'} · ${I.ch||1} ch · ${I.v||24} V CV`:(out230?(d.integral?'Integral driver in fitting':d.model):`${I.dt||'DALI'} · ${d.out}`);
+  const l2=d.kind==='led'?`Rated ${fmt(I.w||d.unitW||0,0)} W · load ${fmt(d.W,0)} W${I.w?` (${fmt(d.W/I.w*100,0)}%)`:''}`:`Load ${fmt(d.W,0)} W${I.w?` · rated ${fmt(I.w,0)} W`:''}`;
+  const l3=[I.vin||'230 V AC',I.iout?'out '+I.iout:'',I.ip||''].filter(Boolean).join(' · ');
+  s+=T9(bx+6,yDev+28,trunc(mk,Math.floor((bw-12)/5.9)),{b:1,fs:9.5})+T9(bx+6,yDev+42,trunc(l1,ch))+T9(bx+6,yDev+55,trunc(l2,ch))+T9(bx+6,yDev+68,trunc(l3,ch),{c:'#555'})+(I.size?T9(bx+6,yDev+81,trunc(I.size,ch),{c:'#555'}):'')+T9(bx+6,yDev+94,trunc(d.addr.length?d.addr.map(a=>`DALI ${a.bus}.${a.a}`).join(', '):'no DALI address',ch),{c:'#1c64c8'});
+  const oP=bx+20,oM=bx+52,dA=bx+bw-42,dB=bx+bw-18;const ob=yDev+hDev;
+  s+=T9(oP,ob-4,out230?'L′':'+',{a:'middle',fs:8.5})+T9(oM,ob-4,out230?'N':'−',{a:'middle',fs:8.5});
+  if(d.addr.length){const y=yBus(d.addr[0].bus);s+=T9(dA,ob-4,'DA',{a:'middle',fs:8})+T9(dB,ob-4,'DA',{a:'middle',fs:8})+`<line x1="${dA}" y1="${ob}" x2="${dA}" y2="${y}" stroke="#111"/>${iecDot(dA,y)}<line x1="${dB}" y1="${ob}" x2="${dB}" y2="${y+10}" stroke="#111"/>${iecDot(dB,y+10)}`}
   const xa=xn;xn+=2;const L0=d.loads[0]||{};const lenMax=Math.max(0,...d.loads.map(l=>+l.len||0));
   s+=`<line x1="${oP}" y1="${ob}" x2="${oP}" y2="${yF}" stroke="#111"/><line x1="${oM}" y1="${ob}" x2="${oM}" y2="${yF}" stroke="#111"/>`+iecTerm(oP,yX,xa,'-X1')+iecTerm(oM,yX,xa+1)+
    iecCable(oP,oM,yW,`-W${String(wn++).padStart(2,'0')}`,out230?(E.cFx||'3G1.5 mm²'):(L0.mm2?`2×${L0.mm2} mm²`:(E.cLed||'2-core'))+(lenMax?` · ${fmt(lenMax,1)} m`:''));
-  // field devices
-  const room=(it.c.area||sh.area||'');s+=`<rect x="${bx-8}" y="${yF}" width="${bw+16}" height="${yFe-yF}" fill="none" stroke="#555" stroke-width="1" stroke-dasharray="7 4"/><text x="${bx-4}" y="${yF+13}" font-size="9.5">+${esc(trunc(room,22))}</text>`;
-  const rows=Math.max(1,Math.floor((yFe-yF-30)/36));const L=d.loads;const show=L.length>rows?L.slice(0,rows-1):L;let y=yF+34;
-  s+=`<line x1="${oP}" y1="${yF}" x2="${oP}" y2="${y+(show.length-1)*36}" stroke="#111"/><line x1="${oM}" y1="${yF}" x2="${oM}" y2="${y+(show.length-1)*36+14}" stroke="#111"/>`;
-  for(const ld of show){const lx=oM+24;s+=`${iecDot(oP,y)}<line x1="${oP}" y1="${y}" x2="${lx-9}" y2="${y}" stroke="#111"/><path d="M${lx} ${y+9} V${y+14} H${oM}" fill="none" stroke="#111"/>${iecDot(oM,y+14)}`+iecLamp(lx,y,9)+
-    `<text x="${lx+14}" y="${y-2}" font-size="9.5" font-weight="700">-E${en++} ${esc(trunc(ld.ref||'',12))}</text><text x="${lx+14}" y="${y+10}" font-size="8.5" fill="#555">${esc(trunc(ld.sym==='strip'?`${fmt(ld.m||0,2)} m · ${fmt(ld.W||0,0)} W`:`${ld.cat||'fixture'} · ${fmt(ld.W||0,0)} W`,22))}</text>`;y+=36}
-  if(L.length>show.length){s+=`<text x="${bx}" y="${y}" font-size="9" fill="#555">+${L.length-show.length} more on this driver (see schedule)</text>`}
+  const room=(it.c.area||sh.area||'');s+=`<rect x="${bx-6}" y="${yF}" width="${bw+12}" height="${yFe-yF}" fill="none" stroke="#555" stroke-width="1" stroke-dasharray="7 4"/>`+T9(bx+bw+2,yF+13,trunc('+'+room,Math.floor((bw-60)/5.2)),{fs:9,a:'end'});
+  const rows=Math.max(1,Math.floor((yFe-yF-30)/40));const L=d.loads;const show=L.length>rows?L.slice(0,rows-1):L;let y=yF+36;
+  s+=`<line x1="${oP}" y1="${yF}" x2="${oP}" y2="${y+(show.length-1)*40}" stroke="#111"/><line x1="${oM}" y1="${yF}" x2="${oM}" y2="${y+(show.length-1)*40+14}" stroke="#111"/>`;
+  const lx=oM+26,tw=Math.floor((bx+bw-lx-14)/5.3);
+  for(const ld of show){s+=`${iecDot(oP,y)}<line x1="${oP}" y1="${y}" x2="${lx-9}" y2="${y}" stroke="#111"/><path d="M${lx} ${y+9} V${y+14} H${oM}" fill="none" stroke="#111"/>${iecDot(oM,y+14)}`+iecLamp(lx,y,9)+
+    T9(lx+14,y-1,trunc(`-E${en++} ${ld.ref||''}`,tw),{b:1,fs:9.5})+T9(lx+14,y+12,trunc(ld.sym==='strip'?`${fmt(ld.m||0,2)} m · ${fmt(ld.W||0,0)} W`:`${ld.cat||'fixture'} · ${fmt(ld.W||0,0)} W`,tw),{c:'#555',fs:8.5});y+=40}
+  if(L.length>show.length){s+=T9(bx,y,`+${L.length-show.length} more (see schedule)`,{c:'#555',fs:8.5})}
  });
- const tot=items.reduce((a,it)=>a+it.d.W,0);const types=sheetTypes(sh.circuits);
- notes.push(`-T: ${E.V||230} V AC supply from +${sh.db.tag}${sh.db.panel?' (fed from '+sh.db.panel.tag+')':''}. Connected load on this sheet ${fmt(tot,0)} W. Drivers and loads shown detached, one current path per device.`);
- notes.push(`-E: LED strip sections and fittings (lamp symbol, IEC 60617-11). DALI addresses are provisional until commissioning. Conductor colours: BN line, BU neutral, GNYE earth.`);
- notes.push(`Cross-references read sheet number, e.g. /${pre}-01 = DALI modules and control panels. Final circuits ${E.cable||'3G1.5 mm²'}; max ${fmt(+E.maxW||1600,0)} W and ${E.maxDev||12} drivers per circuit.`);
- s+=notes.map((t,i)=>`<text x="${dl+14}" y="${db-40+i*14}" font-size="9.5" fill="#444">${esc(t)}</text>`).join('');
- const title=`Circuit diagram · ${sh.area}${sh.parts>1?` (${sh.part}/${sh.parts})`:''}`;const circ=[...new Set(items.map(it=>it.c.tag))];
- const desc=`${sh.db.tag} ${circ.join(', ')} → -X1 → drivers -T1…-T${tn-1} → field devices -E1…-E${en-1}`;
+ const tot=items.reduce((a,it)=>a+it.d.W,0);
+ const notes=[`-T: ${E.V||230} V AC supply from +${sh.db.tag}${sh.db.panel?' (fed from '+sh.db.panel.tag+')':''}. Load on this sheet ${fmt(tot,0)} W. Drivers and loads shown detached, one current path per device.`,
+  `-E: LED strip sections and fittings (lamp symbol, IEC 60617). DALI addresses are provisional until commissioning. Conductor colours: BN line, BU neutral, GNYE earth.`,
+  `Driver make and part numbers from the driver library (Power › Drivers & DALI). Cross-references read sheet number, e.g. /${pre}-01 = DALI modules and control panels.`];
+ s+=notes.map((t,i)=>T9(dl+12,db-42+i*14,t,{fs:9,c:'#444'})).join('');
+ const title=`Circuit diagram · ${sh.area}`;const circ=[...new Set(items.map(it=>it.c.tag))];
+ const desc=`${sh.parts>1?`Part ${sh.part} of ${sh.parts} · `:''}${sh.db.tag} ${circ.join(', ')} → -X1 → drivers -T1…-T${tn-1} → field devices -E1…-E${en-1}`;
  const loc=`=LTG lighting · +${sh.db.tag} ${sh.db.deck||''} board · +${sh.area}`;
  return{svg:iecFrame(s,iecMeta(sh,title,desc,SH.all.length,loc)),title}}
-
 function sheetSVG(EL,SH,sh){return iecArea(EL,SH,sh)}
 function indexSVG(EL,SH){const E=S().elec;const total=SH.all.length;const today=new Date().toISOString().slice(0,10);let y=60;
  let s=`<text x="40" y="${y}" font-size="26" font-weight="800">${esc(X.PROJ.name||'Project')} – lighting electrical schematics</text><text x="40" y="${y+26}" font-size="13" fill="#555">Sheet index, legend and summary · ${today}</text>`;y+=64;
