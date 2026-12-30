@@ -24,7 +24,10 @@ const STEPS=[
   panes:[['el','Schematic settings']]},
  {id:'sum',label:'Export',title:'Totals & export',icon:I('<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/>'),
   hint:'Totals for the whole project, then export the schedules, BOM, marked-up drawings and schematics.',
-  panes:[['sum','Totals & export']]}];
+  panes:[['sum','Totals & export']]},
+ {id:'setup',extra:true,label:'Setup',title:'Project setup',icon:I('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'),
+  hint:'Decks or floors, rooms and areas, lighting panels and distribution boards for this project. Use ↑ ↓ to set their order.',
+  panes:[['setup','Project setup']]}];
 const BY=Object.fromEntries(STEPS.map(s=>[s.id,s]));
 const PID=(location.pathname.match(/\/p\/([^/?#]+)/)||[])[1]||'x';
 const LS='lt:step:'+PID;
@@ -34,16 +37,16 @@ const S=()=>{try{return LT().S}catch(e){return null}};
 const cnt=()=>{const s=S(),L=LT();if(!s||!L)return{};let sh=0;try{sh=L.META.sheets.length}catch(e){}return{dw:sh,strips:s.lines.length,fx:(s.fx||[]).length+(s.rooms||[]).length}};
 
 function rail(){const r=$('#rail');if(!r)return;const c=cnt();
- r.innerHTML=STEPS.map((s,i)=>`<button data-step="${s.id}" class="${s.id===step?'on':''}" aria-current="${s.id===step?'step':'false'}" title="${s.title} (Alt+${i+1})"><span class="rn">${i+1}</span>${c[s.id]?`<span class="rb ok">${c[s.id]>99?'99+':c[s.id]}</span>`:''}${s.icon}<span class="rl">${s.label}</span></button>`).join('')+`<span class="rsp"></span>`;
+ const NUM=STEPS.filter(s=>!s.extra);r.innerHTML=NUM.map((s,i)=>`<button data-step="${s.id}" class="${s.id===step?'on':''}" aria-current="${s.id===step?'step':'false'}" title="${s.title} (Alt+${i+1})"><span class="rn">${i+1}</span>${c[s.id]?`<span class="rb ok">${c[s.id]>99?'99+':c[s.id]}</span>`:''}${s.icon}<span class="rl">${s.label}</span></button>`).join('')+`<span class="rsp"></span>`+STEPS.filter(s=>s.extra).map(s=>`<button data-step="${s.id}" class="${s.id===step?'on':''}" title="${s.title}">${s.icon}<span class="rl">${s.label}</span></button>`).join('');
  r.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>go(b.dataset.step))}
 
 function head(){const s=BY[step],i=STEPS.indexOf(s);const h=$('#wsHead');if(!h)return;const cur=$('#tabSel').value;
- if(cur==='msel'){h.innerHTML=`<div class="st">Step ${i+1} of ${STEPS.length} · ${s.label}</div><h2>Selection</h2><p class="hint">Edit everything you selected at once. Esc or Done goes back.</p><div class="sub2"><button class="on">Selected items</button><button id="wsDone">Done</button></div>`;$('#wsDone').onclick=()=>{window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));openPane(sub[step]||s.panes[0][0])};foot();return}
+ if(cur==='msel'){h.innerHTML=`<div class="st">${s.label}</div><h2>Selection</h2><p class="hint">Edit everything you selected at once. Esc or Done goes back.</p><div class="sub2"><button class="on">Selected items</button><button id="wsDone">Done</button></div>`;$('#wsDone').onclick=()=>{window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));openPane(sub[step]||s.panes[0][0])};foot();return}
  if(cur==='help'){h.innerHTML=`<div class="st">Help</div><h2>How this works</h2><p class="hint">Seven steps from drawings to export. Pick any step on the left to go back to work.</p><div class="nosub"></div>`;foot();return}
- h.innerHTML=`<div class="st">Step ${i+1} of ${STEPS.length}</div><h2>${s.title}</h2><p class="hint">${s.hint}</p>`+(s.panes.length>1?`<div class="sub2" role="tablist">${s.panes.map(([p,l])=>`<button role="tab" data-p="${p}" aria-selected="${p===cur}" class="${p===cur?'on':''}">${l}</button>`).join('')}</div>`:'<div class="nosub"></div>');
+ h.innerHTML=`<div class="st">${s.extra?'Project':`Step ${i+1} of ${STEPS.filter(x=>!x.extra).length}`}</div><h2>${s.title}</h2><p class="hint">${s.hint}</p>`+(s.panes.length>1?`<div class="sub2" role="tablist">${s.panes.map(([p,l])=>`<button role="tab" data-p="${p}" aria-selected="${p===cur}" class="${p===cur?'on':''}">${l}</button>`).join('')}</div>`:'<div class="nosub"></div>');
  h.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{sub[step]=b.dataset.p;openPane(b.dataset.p)});foot()}
 
-function foot(){const f=$('#wsFoot');if(!f)return;const i=STEPS.indexOf(BY[step]);const p=STEPS[i-1],n=STEPS[i+1];
+function foot(){const f=$('#wsFoot');if(!f)return;const NUM=STEPS.filter(s=>!s.extra);const i=NUM.indexOf(BY[step]);const p=i<0?null:NUM[i-1],n=i<0?null:NUM[i+1];
  f.innerHTML=(p?`<button data-go="${p.id}"><small>Back</small><b>‹ ${p.label}</b></button>`:'<span class="ph"></span>')+(n?`<button class="nx" data-go="${n.id}"><small>Next step</small><b>${n.title} ›</b></button>`:'<span class="ph"></span>');
  f.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go))}
 
@@ -81,7 +84,7 @@ function cue(){let c=$('#stepCue');const stg=$('#stage');if(!stg)return;if(!c){c
  else if(step==='strips'&&n.dw>0&&n.strips===0&&can){c.innerHTML=`<h3>Trace the first LED strip</h3><p>Choose the LED type under <b>LED types</b>, press <b>Draw strip</b> and tap each corner of the run. Finish with Enter or a double-click.</p><button class="pri" id="cueDraw">Draw strip</button>`;c.hidden=false;$('#cueDraw').onclick=()=>{c.hidden=true;$('#tDraw').click()}}
  else c.hidden=true}
 
-document.addEventListener('keydown',e=>{if(!e.altKey||e.ctrlKey||e.metaKey)return;const k=+e.key;if(k>=1&&k<=STEPS.length){e.preventDefault();go(STEPS[k-1].id)}});
+document.addEventListener('keydown',e=>{if(!e.altKey||e.ctrlKey||e.metaKey)return;const k=+e.key;const NUM=STEPS.filter(s=>!s.extra);if(k>=1&&k<=NUM.length){e.preventDefault();go(NUM[k-1].id)}});
 
 function boot(){const L=LT();if(!L||!$('#rail')){setTimeout(boot,120);return}watchOv();wireProxies();
  const hb=$('#bHelp');if(hb)hb.onclick=()=>{if($('#tabSel').value==='help'){openPane(BY[step].panes[0][0])}else{silent=true;L.tab('help');silent=false;head()}};

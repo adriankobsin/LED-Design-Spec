@@ -3,7 +3,8 @@ window.startEditor=async function(cfg){
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const CATS=['Ceiling','Low level','Cabinet','Wall / vertical','Sauna / steam','Other'];
-const DECKS=['Sun Deck','Bridge Deck',"Owner's Deck",'Main Deck','Lower Deck','Tank Deck'];
+function decks(){return(typeof S!=='undefined'&&S&&S.decks&&S.decks.length)?S.decks.map(d=>d.name):DECKS0}
+const DECKS0=['Sun Deck','Bridge Deck',"Owner's Deck",'Main Deck','Lower Deck','Tank Deck'];
 const PT=0.0254/72;
 const PID=cfg.projectId;
 const DEFAULT_STATE={v:1,allowance:0.1,next:1,cal:{},lines:[],types:[{id:'T1',code:'INT-COB-TW',name:'COB tunable white 24 V',area:'Interior',wpm:12,ip:'IP20',cct:'2700-6500 K',color:'#ff4f00',ctrl:'Tunable',v:24,maxRun:5},{id:'T2',code:'INT-COB-3000',name:'COB 3000 K CRI 95 24 V',area:'Interior',wpm:10,ip:'IP20',cct:'3000 K',color:'#d99a00',ctrl:'Single',v:24,maxRun:5},{id:'T3',code:'EXT-NEON-TW',name:'Neon flex tunable white 24 V',area:'Exterior',wpm:10,ip:'IP67',cct:'2700-6500 K',color:'#0a7cff',ctrl:'Tunable',v:24,maxRun:5},{id:'T4',code:'EXT-NEON-3000',name:'Neon flex 3000 K 24 V',area:'Exterior',wpm:8.3,ip:'IP67',cct:'3000 K',color:'#00a37a',ctrl:'Single',v:24,maxRun:5},{id:'T5',code:'WET-NEON-RGBW',name:'RGBW neon flex 24 V, IP68 sauna / steam rated',area:'Interior',wpm:14.4,lmpm:420,ip:'IP68',cct:'RGB + 3000 K',color:'#c2255c',ctrl:'RGBW',v:24,maxRun:5,note:'High-temperature silicone neon rated for sauna use; mount drivers outside the hot room'}]};
@@ -257,7 +258,7 @@ function paneLine(){const el=$('#p-line');const L=S.lines.find(l=>l.id===selId);
  <label for="fType">LED type</label><select id="fType">${typeOpts(L.type)}</select>
  <label for="fArea">Location</label><select id="fArea">${opts(['Interior','Exterior'],L.area)}</select>
  <label for="fCat">Category</label><select id="fCat">${opts(CATS,L.cat)}</select>
- <label for="fDeck">Deck</label><select id="fDeck">${opts(DECKS,L.deck)}</select>
+ <label for="fDeck">Deck</label><select id="fDeck">${opts(decks(),L.deck)}</select>
  <label for="fRoom">Room / area</label><input id="fRoom" value="${esc(L.room)}">
  <label for="fMult">Multiplier</label><input id="fMult" type="number" min="0" step="1" value="${esc(L.mult)}">
  <label for="fExtra">Extra (m)</label><input id="fExtra" type="number" step="0.01" value="${esc(L.extra)}">
@@ -373,7 +374,7 @@ function numberBins(bins){const usedIdx=new Set(bins.filter(b=>b.k.pin).map(b=>b
  for(const b of bins)if(b.k.pin)b.idx=b.k.idx;return bins.sort((a,c)=>a.idx-c.idx)}
 function powerCalc(){ensurePower();const PW=S.power,der=+PW.derate||0.8;const Z={};
  for(const L of S.lines){const t=typ(L.type);const k=zoneOf(L)+'\u0000'+L.type;const z=Z[k]=Z[k]||{zone:zoneOf(L),key:zoneOf(L)+'|'+L.type,t,lines:[],m:0,W:0,deck:L.deck,warn:[]};z.lines.push(L);z.m+=total(L);z.W+=total(L)*(+t.wpm||0)}
- const zones=Object.values(Z).sort((a,b)=>(DECKS.indexOf(a.deck)-DECKS.indexOf(b.deck))||a.zone.localeCompare(b.zone));let addr=0,cid=0;const bom={};const add=(n,q)=>{bom[n]=(bom[n]||0)+q};const per=+PW.perBus||64;
+ const zones=Object.values(Z).sort((a,b)=>(decks().indexOf(a.deck)-decks().indexOf(b.deck))||a.zone.localeCompare(b.zone));let addr=0,cid=0;const bom={};const add=(n,q)=>{bom[n]=(bom[n]||0)+q};const per=+PW.perBus||64;
  for(const z of zones){const t=z.t,V=+t.v||24,kind=t.ctrl||'Single';z.A=z.W/V;z.units=[];z.drivers=[];z.addr=[];z.circuits=[];
   const cands=unitsFor(kind,V);if(!cands.length){z.warn.push(PW.mode==='driver'?`No ${kind} ${V} V DALI driver in the library`:`No ${V} V PSU in the library`);continue}
   const big=cands[cands.length-1],cap=big.w*der;
@@ -598,7 +599,7 @@ async function addDrawings(files){if(!CAN)return;const st=$('#dwMsg');let added=
  if(added){sheetsDirty();refreshSheets();st.textContent=`Added ${added} sheet${added>1?'s':''}. Check each scale below, then press Save.`;paneDrawings()}}
 /* ---------- edit / replace / delete a drawing ---------- */
 function editDrawing(i){const s=META.sheets[+i];if(!s)return;
- dialog(`<h2 style="margin-top:0">Edit drawing</h2><div class="fld"><label for="edN">Name</label><input id="edN" value="${esc(s.label)}"><label for="edD">Deck</label><select id="edD">${opts(['','All decks',...DECKS],s.deck||'')}</select><label for="edS">Scale 1:</label><input id="edS" type="number" step="any" min="0" value="${esc(s.scale??'')}" placeholder="not set"></div>
+ dialog(`<h2 style="margin-top:0">Edit drawing</h2><div class="fld"><label for="edN">Name</label><input id="edN" value="${esc(s.label)}"><label for="edD">Deck</label><select id="edD">${opts(['','All decks',...decks()],s.deck||'')}</select><label for="edS">Scale 1:</label><input id="edS" type="number" step="any" min="0" value="${esc(s.scale??'')}" placeholder="not set"></div>
  <p class="note">${esc(s.src||'')} · page ${s.page||1} · ${fmt(s.w/72*25.4,0)} × ${fmt(s.h/72*25.4,0)} mm${s.revs&&s.revs.length?` · ${s.revs.length} earlier revision${s.revs.length>1?'s':''}`:''}</p>
  <div class="row2"><button value="ok" class="pri">Save</button><button value="rep">Replace drawing…</button><button value="del">Delete drawing</button><button value="cancel">Cancel</button></div>`,v=>{
   if(v==='ok'){s.label=$('#edN').value||s.label;s.deck=$('#edD').value;s.scale=+$('#edS').value>0?+$('#edS').value:null;sheetsDirty();refreshSheets();draw();panel()}
@@ -634,7 +635,7 @@ function paneDrawings(){const el=$('#p-dw');const SH=PROJ.sheets;
  <h2>Sheets (${SH.length})</h2>${SH.length?'':'<div class="empty">No drawings yet.</div>'}
  ${SH.slice().sort((a,b)=>a.i-b.i).map(s=>{const cal=S.cal[s.i];const n=S.lines.filter(l=>l.sheet===s.i).length;return`<div class="sheetc${s.i===sheet?' cur':''}">
   <div class="fld" style="margin:0"><label>Name</label><input data-sf="label" data-si="${s.i}" value="${esc(s.label)}"${CAN?'':' disabled'}>
-  <label>Deck</label><select data-sf="deck" data-si="${s.i}"${CAN?'':' disabled'}>${opts(['','All decks',...DECKS],s.deck||'')}</select>
+  <label>Deck</label><select data-sf="deck" data-si="${s.i}"${CAN?'':' disabled'}>${opts(['','All decks',...decks()],s.deck||'')}</select>
   <label>Scale 1:</label><input data-sf="scale" data-si="${s.i}" type="number" step="any" min="0" value="${esc(s.scale??'')}" placeholder="not set"${CAN?'':' disabled'}></div>
   <div class="note">${esc(s.src||'')} · page ${s.srcPage||s.page||1}${s.paper?' · '+s.paper:''} · ${fmt(s.w/72*25.4,0)} × ${fmt(s.h/72*25.4,0)} mm sheet · ${n} line${n===1?'':'s'}</div>
   ${s.detected?`<div class="note">Auto-detected: ${esc(s.detected.note)}</div>`:''}${s.note?`<div class="note">${esc(s.note)}</div>`:''}
@@ -680,7 +681,7 @@ $('#pname').onclick=()=>{if(ROLE!=='owner')return;const n=prompt('Project name',
 
 /* ---------- extension bridge ---------- */
 const X={HK,summary,drvInfo,cirOf,pick,pathD,editDrawing,deleteDrawing,pickReplace,get XO(){return XO},get S(){return S},set S(v){S=v},get META(){return META},get PROJ(){return PROJ},get sheet(){return sheet},get view(){return view},get tool(){return tool},get page(){return page},get CAN(){return CAN},get showSch(){return showSch},
- $,esc,fmt,opts,W2S,S2W,mpp,PT,change,snapshot,touch,draw,panel,tab,toast,dialog,setTool,toolsUI,snap,typ,lineLen,total,pieces,pointAlong,polyLenPt,powerCalc,schem,zoneOf,getFileBytes,fileBytes,saveFile,msg,asc,hex,invT,vtOf,apT,openSheet,fit,stage,cfg,PID,DECKS,CATS,undoPop:()=>undo.pop(),setDirty:()=>touch(),curTab:()=>curTab(),setCur:v=>{cur=v},getCur:()=>cur,setHover:v=>{hover=v},queue,zoomBox:(x0,y0,x1,y1)=>{const r=stage.getBoundingClientRect();const w=Math.max(20,x1-x0),h=Math.max(20,y1-y0);const z=Math.min(r.width/w,r.height/h)*0.8;view={z,x:(x0+x1)/2-r.width/2/z,y:(y0+y1)/2-r.height/2/z};queue();draw()}};
+ $,esc,fmt,opts,W2S,S2W,mpp,PT,change,snapshot,touch,draw,panel,tab,toast,dialog,setTool,toolsUI,snap,typ,lineLen,total,pieces,pointAlong,polyLenPt,powerCalc,schem,zoneOf,getFileBytes,fileBytes,saveFile,msg,asc,hex,invT,vtOf,apT,openSheet,fit,stage,cfg,PID,get DECKS(){return decks()},CATS,undoPop:()=>undo.pop(),setDirty:()=>touch(),curTab:()=>curTab(),setCur:v=>{cur=v},getCur:()=>cur,setHover:v=>{hover=v},queue,zoomBox:(x0,y0,x1,y1)=>{const r=stage.getBoundingClientRect();const w=Math.max(20,x1-x0),h=Math.max(20,y1-y0);const z=Math.min(r.width/w,r.height/h)*0.8;view={z,x:(x0+x1)/2-r.width/2/z,y:(y0+y1)/2-r.height/2/z};queue();draw()}};
 if(window.lightingExt)window.lightingExt(X);window.__LT=X;
 
 /* ---------- boot ---------- */

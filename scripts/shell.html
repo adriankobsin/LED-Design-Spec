@@ -46,7 +46,7 @@
 <aside class="side">
   <div class="wshead" id="wsHead"></div>
   <div class="tabs vh"><label for="tabSel">Section</label><select id="tabSel" aria-label="Section">
-    <option value="line">Line details</option><option value="dw">Drawings &amp; scale</option><option value="lines">All lines</option><option value="types">Light types &amp; datasheets</option><option value="fx">Fixtures &amp; rooms</option><option value="lux">Lux &amp; 3D</option><option value="cir">Circuits</option><option value="power">Power &amp; DALI</option><option value="el">Electrical schematic</option><option value="sum">Totals &amp; export</option><option value="msel">Selection</option><option value="help">How to</option></select></div>
+    <option value="line">Line details</option><option value="dw">Drawings &amp; scale</option><option value="lines">All lines</option><option value="types">Light types &amp; datasheets</option><option value="fx">Fixtures &amp; rooms</option><option value="lux">Lux &amp; 3D</option><option value="cir">Circuits</option><option value="power">Power &amp; DALI</option><option value="el">Electrical schematic</option><option value="sum">Totals &amp; export</option><option value="setup">Project setup</option><option value="msel">Selection</option><option value="help">How to</option></select></div>
   <div class="panes">
   <div class="pane" id="p-line"></div>
   <div class="pane" id="p-dw" hidden></div>
@@ -58,6 +58,7 @@
   <div class="pane" id="p-power" hidden></div>
   <div class="pane" id="p-el" hidden></div>
   <div class="pane" id="p-sum" hidden></div>
+  <div class="pane" id="p-setup" hidden></div>
   <div class="pane" id="p-msel" hidden></div>
   <div class="pane" id="p-help" hidden>
     <p class="note">The project is built in seven steps, left to right on the step bar. Each step shows only its own tools at the top and its own settings here. You can go back to any step at any time; everything updates automatically.</p>
@@ -76,6 +77,8 @@
     <p class="note">One A3 single-line sheet per area with legend and title block: board, breakers, cables, drivers, DALI modules and loops. Set panels, modules, breakers and cable types here. Download one sheet or all as PDF.</p>
     <h2>7 · Export</h2>
     <p class="note">Choose what goes into Excel or PDF: schedules, BOM, marked-up drawings with drivers and fixtures, lux results and schematics.</p>
+    <h2>Setup</h2>
+    <p class="note"><b>Setup</b> at the bottom of the step bar holds the project lists: decks or floors (with their short codes), rooms and areas, lighting panels (LCC) and distribution boards. Add, rename, remove and use ↑ ↓ to set their order; renaming a room or deck updates every item that uses it.</p>
     <h2>Selecting several items</h2>
     <p class="note">Hold <b>Shift</b> and drag a box on the drawing, or press <b>⬚ Select area</b> at the bottom right and drag. Shift-click adds or removes single items. The right panel then edits them together: deck, room, lighting panel, circuit, LED type and category, fixture type and height, or delete them. Esc clears the selection.</p>
     <h2>Saving and sharing</h2>
